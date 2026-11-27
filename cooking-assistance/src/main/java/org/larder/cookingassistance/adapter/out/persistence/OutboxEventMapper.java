@@ -106,6 +106,8 @@ final class OutboxEventMapper {
                 event.helpRequest().value(),
                 event.helpRequester().value(),
                 event.note().orElse(null),
+                // the reason (AsyncAPI 1.0.16) comes with step 10 of increment 4; absent until then
+                null,
                 askedProviders(event.askedProviders()),
                 HelpRequestCancelledStatus.fromValue(event.helpRequestStatus().name()),
                 utc(event.occurredAt()),

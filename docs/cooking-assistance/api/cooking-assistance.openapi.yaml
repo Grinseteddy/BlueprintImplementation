@@ -9,7 +9,7 @@ info:
 
     Clients must be tolerant readers: ignore unknown fields and handle unknown enum values
     (status, type and error codes can grow in later minor versions).
-  version: 1.0.19
+  version: 1.0.20
   contact:
     name: Annegret Junker
     email: annegret.junker@larder.org
@@ -76,11 +76,12 @@ paths:
         A body that breaks the schema is answered with 400 VALIDATION_FAILED. The schema includes the
         type-dependent fields (recipe and howToStep for a preparation step, recipe and one ingredient for an
         ingredient substitute, pictures only for a catastrophe, occasion and chef only for a menu), a chef only
-        for a Menu proposal and then exclusively, and at most 10 pictures.
+        for a Menu proposal and then exclusively, and at most 10 pictures; a title and a description contain
+        at least one non-blank character (INV-40).
         Rule violations that depend on state are answered with 422 and a Problem Details code:
-        - NOT_PREMIUM: only premium cooks may ask a chef;
+        - NOT_PREMIUM: only premium cooks may ask a chef (the access token's claim `premium` is true, ADR0012);
         - OCCASION_TOO_CLOSE: a menu request needs at least 48 h before the occasion;
-        - CHEF_UNAVAILABLE: the chef cannot answer before the deadline.
+        - CHEF_UNAVAILABLE: the chef cannot answer before the deadline (planned: INV-30 waits for a Chef calendar).
       security:
         - oAuth2:
             - help:write
@@ -499,8 +500,8 @@ components:
       description: Version of the API the client was built against.
       schema:
         type: string
-        default: "1.0.19"
-        enum: ["1.0.0", "1.0.1", "1.0.2", "1.0.3", "1.0.4", "1.0.5", "1.0.6", "1.0.7", "1.0.8", "1.0.9", "1.0.10", "1.0.11", "1.0.12", "1.0.13", "1.0.14", "1.0.15", "1.0.16", "1.0.17", "1.0.18", "1.0.19"]
+        default: "1.0.20"
+        enum: ["1.0.0", "1.0.1", "1.0.2", "1.0.3", "1.0.4", "1.0.5", "1.0.6", "1.0.7", "1.0.8", "1.0.9", "1.0.10", "1.0.11", "1.0.12", "1.0.13", "1.0.14", "1.0.15", "1.0.16", "1.0.17", "1.0.18", "1.0.19", "1.0.20"]
 
   schemas:
     HelpType:
@@ -937,6 +938,7 @@ components:
           description: Short headline telling help providers what the request is about.
           type: string
           minLength: 1
+          pattern: '[\s\S]*\S[\s\S]*'
           maxLength: 200
           examples:
             - How do I keep the sauce from splitting?
@@ -947,6 +949,7 @@ components:
           description: The cook's own account of the situation and what went wrong.
           type: string
           minLength: 1
+          pattern: '[\s\S]*\S[\s\S]*'
           maxLength: 5000
         recipe:
           description: |
@@ -1143,6 +1146,7 @@ components:
           description: Explanation of how to carry out the step.
           type: string
           minLength: 1
+          pattern: '[\s\S]*\S[\s\S]*'
           maxLength: 5000
           examples:
             - butter in a thin stream
@@ -1169,6 +1173,7 @@ components:
           description: What the cook should do to rescue the meal.
           type: string
           minLength: 1
+          pattern: '[\s\S]*\S[\s\S]*'
           maxLength: 5000
           examples:
             - cut off the burnt part, make a fresh sauce
@@ -1228,6 +1233,7 @@ components:
           description: Advice of the chef accompanying the menu.
           type: string
           minLength: 1
+          pattern: '[\s\S]*\S[\s\S]*'
           maxLength: 5000
           examples:
             - Be careful, prepare everything
@@ -1362,6 +1368,7 @@ components:
           description: Short headline of the answer.
           type: string
           minLength: 1
+          pattern: '[\s\S]*\S[\s\S]*'
           maxLength: 200
           examples:
             - Butter in a thin stream

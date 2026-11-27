@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Cooking Assistance
-  version: 1.0.15
+  version: 1.0.16
   description: |
     Event-driven API of the Cooking Assistance bounded context. It provides help
     for cooks in planning and preparation of meals and dinners: cooks create help
@@ -673,6 +673,7 @@ components:
         title:
           type: string
           minLength: 1
+          pattern: '[\s\S]*\S[\s\S]*'
           maxLength: 200
           description: Short headline telling help providers what the request is about
           examples:
@@ -683,6 +684,7 @@ components:
         description:
           type: string
           minLength: 1
+          pattern: '[\s\S]*\S[\s\S]*'
           maxLength: 5000
           description: What went wrong, in the cook's own words
           examples:
@@ -783,6 +785,7 @@ components:
         answerTitle:
           type: string
           minLength: 1
+          pattern: '[\s\S]*\S[\s\S]*'
           maxLength: 200
           description: Short headline of the answer
           examples:
@@ -895,7 +898,7 @@ components:
 
     HelpRequestCancelledPayload:
       type: object
-      description: The requester cancelled the request; it is CANCELLED.
+      description: The request was cancelled; it is CANCELLED.
       required:
         - helpRequest
         - helpRequester
@@ -915,6 +918,13 @@ components:
           type: string
           maxLength: 2000
           description: Optional reason for cancelling; shown to the providers
+        reason:
+          title: HelpRequestCancelledReason
+          type: string
+          description: |
+            Why the request was cancelled: COOK — the requester cancelled it; NO_TIME_LEFT — a rejection left no
+            answer time before 24 h before the Occasion (INV-35). Absent in messages of earlier versions. The list may grow.
+          enum: [COOK, NO_TIME_LEFT]
         askedProviders:
           type: array
           minItems: 1
@@ -990,6 +1000,7 @@ components:
         answerTitle:
           type: string
           minLength: 1
+          pattern: '[\s\S]*\S[\s\S]*'
           maxLength: 200
           description: Short headline of the answer
         answer:
@@ -1114,6 +1125,7 @@ components:
         description:
           type: string
           minLength: 1
+          pattern: '[\s\S]*\S[\s\S]*'
           maxLength: 5000
           description: How to carry out the step
           examples:
@@ -1147,6 +1159,7 @@ components:
         explanation:
           type: string
           minLength: 1
+          pattern: '[\s\S]*\S[\s\S]*'
           maxLength: 5000
           description: What the cook should do to rescue the meal
           examples:
@@ -1179,6 +1192,7 @@ components:
         note:
           type: string
           minLength: 1
+          pattern: '[\s\S]*\S[\s\S]*'
           maxLength: 5000
           description: Advice of the chef accompanying the menu
           examples:

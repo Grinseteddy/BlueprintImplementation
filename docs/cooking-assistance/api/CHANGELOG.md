@@ -1,5 +1,14 @@
 # Cook Assistance API — changelog
 
+## OpenAPI 1.0.20 and AsyncAPI 1.0.16 — 2026-11-27 (step 4 r28, readiness gate of increment 4)
+
+| Change | Why |
+|---|---|
+| `pattern: '[\s\S]*\S[\s\S]*'` (at least one non-blank character; written so that a full match — Bean Validation's `@Pattern` in the generated models — and a JSON Schema search mean the same) on the request's `title` and `description` and on the answers' `answerTitle`, `PreparationStepExplanation.description`, `CatastropheMitigation.explanation`, `MenuProposal.note` — in both specs (AsyncAPI: `HelpRequestCreatedPayload`, `HelpProvidedPayload`, `GrandmaHelpProvidedPayload` and the answer schemas) | INV-40 (step 3 r31, from the security review of increment 3, O-1): whitespace-only texts were accepted. Narrower — breaking for a client sending blank texts; released under ADR0014's exception with named, path-scoped lines in `tools/contract/oasdiff-err-ignore.txt` (user, 2026-11-27) |
+| `NOT_PREMIUM` names the token claim `premium: true`; `CHEF_UNAVAILABLE` marked planned | INV-28 (L1, ADR0012 addition); INV-30 out of increment 4 (step 3 r32) |
+| `HelpRequestCancelledPayload.reason` (optional): `COOK`, `NO_TIME_LEFT`; the payload's description no longer says the requester cancelled | INV-35 (step 3 r27): a rejection that leaves no time before 24 h before the Occasion cancels the request; consumers (Notification) tell the Cook why |
+| `version` header accepts 1.0.20 (OpenAPI) | |
+
 ## OpenAPI 1.0.19 and AsyncAPI 1.0.15 — 2026-11-26 (step 4 r27, from step 14 of increment 3)
 
 | Change | Why |
