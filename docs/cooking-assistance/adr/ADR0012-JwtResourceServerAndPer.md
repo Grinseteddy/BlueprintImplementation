@@ -47,3 +47,8 @@ QS-12, QS-13
 ## Addition (step 5 revision from step 14, increment 1, 2026-11-08, decided by the user)
 
 - **Accepted risk: no maximum token lifetime in this module** (security review SEC-17, low). A correctly signed token with a far-off `exp` is accepted. Only the identity provider can sign tokens, so a long-lived token can come only from its configuration, and the lifetime is set there. **Owner of the risk: Annegret Junker.**
+
+## Addition (step 5 revision from the readiness gate of increment 4, 2026-11-27, decided by the user)
+
+- **The claim `premium` (boolean) is the source of premium status for INV-28** (open decision L1): a meal-plan request (`MENU_PROPOSAL`) needs `premium: true`; a missing or false claim is refused with NOT_PREMIUM (422). The claim is read once per request into `Actor.premium`, as since increment 0.
+- **Premium ending while a request is open (INV-28 R3.E3) is not decided here**: the context map has no Cook Profile → Cooking Assistance contract yet; closing open requests on "premium ended" waits on the planned list until that context publishes one.
