@@ -31,6 +31,9 @@ final class AnswerJsonMapper {
           case PreparationStepExplanation explanation -> toPayload(explanation);
           case Substitutes substitutes -> toPayload(substitutes);
           case CatastropheMitigation mitigation -> toPayload(mitigation);
+          case org.larder.cookingassistance.domain.helprequest.MenuProposal menu ->
+              throw new UnsupportedOperationException(
+                  "a Menu proposal is not stored before step 7 of increment 4");
         };
     try {
       return new AnswerJson(AsyncApiJson.MAPPER.writeValueAsString(payload));

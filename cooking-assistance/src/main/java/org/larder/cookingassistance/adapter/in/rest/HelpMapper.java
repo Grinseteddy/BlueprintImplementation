@@ -150,6 +150,9 @@ final class HelpMapper {
       case PreparationStepExplanation explanation -> toContractExplanation(explanation);
       case Substitutes substitutes -> toContractSubstitutes(substitutes);
       case CatastropheMitigation mitigation -> toContractMitigation(mitigation);
+      case org.larder.cookingassistance.domain.helprequest.MenuProposal menu ->
+          throw new UnsupportedOperationException(
+              "a Menu proposal is not answered over REST before step 9 of increment 4");
     };
   }
 

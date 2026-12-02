@@ -43,6 +43,9 @@ final class AnswerMessageMapper {
               mitigation.explanation(),
               mitigation.images().stream().map(URI::toString).toList(),
               null);
+      case org.larder.cookingassistance.domain.helprequest.MenuProposal menu ->
+          throw new UnsupportedOperationException(
+              "a Menu proposal is not published before step 10 of increment 4");
     };
   }
 

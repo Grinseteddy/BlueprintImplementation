@@ -6,11 +6,12 @@ import java.util.Optional;
 
 // slice: B3-S03, story: US-CA-03/US-CA-02, evt: Help request cancelled (AsyncAPI
 // HelpRequestCancelled)
-/** The requester cancelled a Help Request; the providers see the note. */
+/** A Help Request was cancelled, with the reason; the providers see the note. */
 public record HelpRequestCancelled(
     HelpRequestId helpRequest,
     CookId helpRequester,
     Optional<String> note,
+    CancellationReason reason,
     List<AskedProvider> askedProviders,
     HelpRequestStatus helpRequestStatus,
     Instant occurredAt)

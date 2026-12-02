@@ -2,6 +2,7 @@ package org.larder.cookingassistance.domain.helprequest;
 
 import java.net.URI;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,9 +18,8 @@ public final class HelpRequest {
   private static final List<HelpProviderType> PROVIDERS_TO_SUGGEST =
       List.of(HelpProviderType.COMMUNITY, HelpProviderType.GRANDMA_AVATAR);
 
-  // INV-38: a request or an answer carries at most 10 pictures (glossary Picture 0..10)
-  private static final int MAX_PICTURES = 10;
-  private static final int MAX_PICTURE_LINK_LENGTH = 2048;
+  // INV-31: a meal-plan request is made at least 48 h before the Occasion
+  private static final Duration MIN_TIME_BEFORE_THE_OCCASION = Duration.ofHours(48);
 
   private final HelpRequestId id;
   private final CookId requester;
@@ -32,6 +32,10 @@ public final class HelpRequest {
   private final String ingredientName;
   private final String substituteRequirements;
   private final List<URI> pictures;
+  // B1 (meal plan) only: the Chef picked by name and the Occasion; absent for the other types
+  private final CookId chef;
+  private final Occasion occasion;
+  private final Optional<URI> reviewOf;
   private List<AskedProvider> askedProviders;
   private HelpRequestStatus status;
   private final long version;
@@ -51,6 +55,9 @@ public final class HelpRequest {
       String ingredientName,
       String substituteRequirements,
       List<URI> pictures,
+      CookId chef,
+      Occasion occasion,
+      Optional<URI> reviewOf,
       List<AskedProvider> askedProviders,
       HelpRequestStatus status,
       long version) {
@@ -65,6 +72,9 @@ public final class HelpRequest {
     this.ingredientName = ingredientName;
     this.substituteRequirements = substituteRequirements;
     this.pictures = List.copyOf(pictures);
+    this.chef = chef;
+    this.occasion = occasion;
+    this.reviewOf = reviewOf;
     this.askedProviders = askedProviders;
     this.status = status;
     this.version = version;
@@ -82,6 +92,8 @@ public final class HelpRequest {
       String substituteRequirements,
       Set<HelpProviderType> preferredProviders,
       Clock clock) {
+    ensureTextGiven("title", title);
+    ensureTextGiven("description", description);
     ensureProvidersMayBeAsked(preferredProviders);
     ensureOneIngredientOfOneRecipe(recipe, ingredient, ingredientName, substituteRequirements);
     return opened(
@@ -97,6 +109,45 @@ public final class HelpRequest {
         substituteRequirements,
         List.of(),
         preferredProviders,
+        null,
+        null,
+        Optional.empty(),
+        clock);
+  }
+
+  // slice: B1-S01, story: US-CA-01a, cmd: Request help meal plan · INV-27, INV-29
+  public static HelpRequest requestHelpWithMealPlan(
+      HelpRequestId id,
+      CookId requester,
+      boolean premium,
+      String title,
+      String description,
+      Occasion occasion,
+      CookId chef,
+      Optional<URI> reviewOf,
+      Clock clock) {
+    ensureTextGiven("title", title);
+    ensureTextGiven("description", description);
+    ensurePremium(premium);
+    ensureChefPicked(chef);
+    ensureOccasionFarEnough(occasion, clock.instant());
+    ensureReviewOfIsSecure(reviewOf);
+    return opened(
+        id,
+        requester,
+        title,
+        description,
+        HelpType.MENU_PROPOSAL,
+        null,
+        null,
+        null,
+        null,
+        null,
+        List.of(),
+        Set.of(HelpProviderType.CHEF),
+        chef,
+        occasion,
+        reviewOf,
         clock);
   }
 
@@ -110,8 +161,10 @@ public final class HelpRequest {
       List<URI> pictures,
       Set<HelpProviderType> preferredProviders,
       Clock clock) {
+    ensureTextGiven("title", title);
+    ensureTextGiven("description", description);
     ensureProvidersMayBeAsked(preferredProviders);
-    ensurePicturesMayBeAttached(pictures);
+    PictureLinks.ensureMayBeAttached(pictures);
     return opened(
         id,
         requester,
@@ -125,6 +178,9 @@ public final class HelpRequest {
         null,
         pictures,
         preferredProviders,
+        null,
+        null,
+        Optional.empty(),
         clock);
   }
 
@@ -138,6 +194,8 @@ public final class HelpRequest {
       HowToStepId howToStep,
       Set<HelpProviderType> preferredProviders,
       Clock clock) {
+    ensureTextGiven("title", title);
+    ensureTextGiven("description", description);
     ensureProvidersMayBeAsked(preferredProviders);
     ensureOneStepOfOneRecipe(recipe, howToStep);
     return opened(
@@ -153,6 +211,9 @@ public final class HelpRequest {
         null,
         List.of(),
         preferredProviders,
+        null,
+        null,
+        Optional.empty(),
         clock);
   }
 
@@ -170,9 +231,13 @@ public final class HelpRequest {
       String substituteRequirements,
       List<URI> pictures,
       Set<HelpProviderType> preferredProviders,
+      CookId chef,
+      Occasion occasion,
+      Optional<URI> reviewOf,
       Clock clock) {
     Instant requestedAt = clock.instant();
-    List<AskedProvider> asked = askPreferredProviders(preferredProviders, requestedAt, type);
+    List<AskedProvider> asked =
+        askPreferredProviders(preferredProviders, requestedAt, type, occasion, chef);
     HelpRequest request =
         new HelpRequest(
             id,
@@ -186,6 +251,9 @@ public final class HelpRequest {
             ingredientName,
             substituteRequirements,
             pictures,
+            chef,
+            occasion,
+            reviewOf,
             asked,
             HelpRequestStatus.OPEN,
             0L);
@@ -203,6 +271,9 @@ public final class HelpRequest {
             request.ingredientName,
             request.substituteRequirements,
             request.pictures,
+            request.chef,
+            request.occasion,
+            request.reviewOf,
             request.askedProviders,
             request.status,
             requestedAt));
@@ -229,6 +300,49 @@ public final class HelpRequest {
       List<Help> helps,
       List<Note> notes,
       long version) {
+    return reconstitute(
+        id,
+        requester,
+        title,
+        description,
+        type,
+        recipe,
+        howToStep,
+        ingredient,
+        ingredientName,
+        substituteRequirements,
+        pictures,
+        askedProviders,
+        status,
+        helps,
+        notes,
+        null,
+        null,
+        Optional.empty(),
+        version);
+  }
+
+  /** Rebuilds a stored request with its Chef, Occasion and reviewOf link: no guards, no events. */
+  public static HelpRequest reconstitute(
+      HelpRequestId id,
+      CookId requester,
+      String title,
+      String description,
+      HelpType type,
+      RecipeId recipe,
+      HowToStepId howToStep,
+      IngredientId ingredient,
+      String ingredientName,
+      String substituteRequirements,
+      List<URI> pictures,
+      List<AskedProvider> askedProviders,
+      HelpRequestStatus status,
+      List<Help> helps,
+      List<Note> notes,
+      CookId chef,
+      Occasion occasion,
+      Optional<URI> reviewOf,
+      long version) {
     HelpRequest request =
         new HelpRequest(
             id,
@@ -242,12 +356,50 @@ public final class HelpRequest {
             ingredientName,
             substituteRequirements,
             pictures,
+            chef,
+            occasion,
+            reviewOf,
             askedProviders,
             status,
             version);
     request.helps.addAll(helps);
     request.notes.addAll(notes);
     return request;
+  }
+
+  // INV-33: the Menu to review is linked by an https link, as pictures are (INV-38 reading)
+  private static void ensureReviewOfIsSecure(Optional<URI> reviewOf) {
+    if (reviewOf.filter(link -> !PictureLinks.isSecure(link)).isPresent()) {
+      throw new PictureLinkNotSecure();
+    }
+  }
+
+  // INV-31: a new meal-plan request needs at least 48 h before the Occasion (US-CA-01 R9)
+  private static void ensureOccasionFarEnough(Occasion occasion, Instant askedAt) {
+    if (askedAt.isAfter(occasion.before(MIN_TIME_BEFORE_THE_OCCASION))) {
+      throw new OccasionTooClose();
+    }
+  }
+
+  // INV-01, INV-29: a meal plan goes to one Chef, picked by name (US-CA-01 R4)
+  private static void ensureChefPicked(CookId chef) {
+    if (chef == null) {
+      throw new NoHelpProviderChosen();
+    }
+  }
+
+  // INV-28: only a premium Cook can ask a Chef (US-CA-01 R3)
+  private static void ensurePremium(boolean premium) {
+    if (!premium) {
+      throw new NotPremium();
+    }
+  }
+
+  // INV-40: a text holds at least one non-blank character (step 3 r31)
+  private static void ensureTextGiven(String field, String text) {
+    if (!Note.saysSomething(text)) {
+      throw new TextRequired(field);
+    }
   }
 
   // INV-01, INV-10, INV-18: help goes to 1..2 providers - the Community and/or Grandma Avatar,
@@ -292,13 +444,23 @@ public final class HelpRequest {
     }
   }
 
-  // INV-09, INV-17, INV-26: each asked provider's deadline is the request time + its answer time
+  // INV-09, INV-17, INV-26: each asked provider's deadline is the request time + its answer time;
+  // INV-35: for a Menu at most until 24 h before the Occasion
   private static List<AskedProvider> askPreferredProviders(
-      Set<HelpProviderType> preferredProviders, Instant requestedAt, HelpType type) {
+      Set<HelpProviderType> preferredProviders,
+      Instant requestedAt,
+      HelpType type,
+      Occasion occasion,
+      CookId chef) {
     return preferredProviders.stream()
         .map(
             provider ->
-                new AskedProvider(provider, requestedAt.plus(AnswerTime.of(type, provider))))
+                new AskedProvider(
+                    provider,
+                    // INV-29: the Chef asked is the one the Cook picked by name
+                    provider == HelpProviderType.CHEF ? Optional.of(chef) : Optional.empty(),
+                    AnswerTime.deadline(type, provider, requestedAt, occasion),
+                    ProviderState.ASKED))
         .toList();
   }
 
@@ -312,7 +474,9 @@ public final class HelpRequest {
     Instant answeredAt = clock.instant();
     ensureProviderMayAnswer(provider, answeredAt);
     ensureAnswerOfTheRequestedKind(HelpType.PREPARATION_STEP_EXPLANATION);
-    ensurePicturesMayBeAttached(answer.images());
+    ensureTextGiven("answerTitle", answerTitle);
+    ensureTextGiven("description", answer.description());
+    PictureLinks.ensureMayBeAttached(answer.images());
     ensureAnswerMatchesRequest(answer);
     recordHelp(helpId, provider, answerTitle, answer, answeredAt);
   }
@@ -323,6 +487,7 @@ public final class HelpRequest {
     Instant answeredAt = clock.instant();
     ensureProviderMayAnswer(provider, answeredAt);
     ensureAnswerOfTheRequestedKind(HelpType.INGREDIENT_SUBSTITUTE);
+    ensureTextGiven("answerTitle", answerTitle);
     ensureSomethingProposed(answer);
     ensureSubstitutesMatchRequest(answer);
     ensureNotRejectedBefore(answer);
@@ -339,9 +504,28 @@ public final class HelpRequest {
     Instant answeredAt = clock.instant();
     ensureProviderMayAnswer(provider, answeredAt);
     ensureAnswerOfTheRequestedKind(HelpType.STEPS_TO_MITIGATE_CATASTROPHE);
-    ensurePicturesMayBeAttached(answer.images());
+    ensureTextGiven("answerTitle", answerTitle);
+    ensureTextGiven("explanation", answer.explanation());
+    PictureLinks.ensureMayBeAttached(answer.images());
     ensureMitigationMatchesRequest(answer);
     recordHelp(helpId, provider, answerTitle, answer, answeredAt);
+  }
+
+  // INV-32: the Chef proposes a recipe for each course
+  private static void ensureEveryCourseHasARecipe(MenuProposal menu) {
+    if (!menu.everyCourseHasARecipe()) {
+      throw new CourseRecipeRequired();
+    }
+  }
+
+  // INV-32: a Menu has 1 to 10 courses (step 3 r29)
+  private static void ensureCoursesWithinBounds(MenuProposal menu) {
+    if (menu.proposesNoCourse()) {
+      throw new NoCourseProposed();
+    }
+    if (menu.proposesTooManyCourses()) {
+      throw new TooManyCourses();
+    }
   }
 
   // INV-37: an answer is of the kind of help that was asked for
@@ -369,7 +553,21 @@ public final class HelpRequest {
           provideHelp(helpId, provider, answerTitle, substitutes, clock);
       case CatastropheMitigation mitigation ->
           provideHelp(helpId, provider, answerTitle, mitigation, clock);
+      case MenuProposal menu -> provideHelp(helpId, provider, answerTitle, menu, clock);
     }
+  }
+
+  // slice: B1-S02, story: US-CA-01b, cmd: Provide Help with a Menu · INV-32
+  private void provideHelp(
+      HelpId helpId, HelpProvider provider, String answerTitle, MenuProposal answer, Clock clock) {
+    Instant answeredAt = clock.instant();
+    ensureProviderMayAnswer(provider, answeredAt);
+    ensureAnswerOfTheRequestedKind(HelpType.MENU_PROPOSAL);
+    ensureTextGiven("answerTitle", answerTitle);
+    ensureTextGiven("note", answer.note());
+    ensureCoursesWithinBounds(answer);
+    ensureEveryCourseHasARecipe(answer);
+    recordHelp(helpId, provider, answerTitle, answer, answeredAt);
   }
 
   /** Who may answer and until when: the same for every kind of help. */
@@ -444,10 +642,16 @@ public final class HelpRequest {
     // INV-07, INV-08, INV-16, INV-25: the cancellation note is kept and shown to providers and on
     // future requests
     said.ifPresent(text -> notes.add(Note.cancellation(text, cancelledAt)));
+    recordCancellation(said, CancellationReason.COOK, cancelledAt);
+  }
+
+  /** A cancelled request is final; the Cook and the asked providers learn why. */
+  private void recordCancellation(
+      Optional<String> note, CancellationReason reason, Instant cancelledAt) {
     status = HelpRequestStatus.CANCELLED;
     // evt: Help request cancelled
     pendingEvents.add(
-        new HelpRequestCancelled(id, requester, said, askedProviders, status, cancelledAt));
+        new HelpRequestCancelled(id, requester, note, reason, askedProviders, status, cancelledAt));
   }
 
   // slice: B3-S04, story: US-CA-03/US-CA-02/US-CA-04, cmd: Accept help
@@ -479,17 +683,31 @@ public final class HelpRequest {
     // evt: Help rejected
     pendingEvents.add(
         new HelpRejected(id, requester, helpId, note, askedProviders, status, rejectedAt));
+    // INV-35: a rejection that leaves no time before the Occasion cancels the request; the
+    // Cook is told
+    if (noTimeLeftBeforeTheOccasion(rejectedAt)) {
+      recordCancellation(Optional.empty(), CancellationReason.NO_TIME_LEFT, rejectedAt);
+    }
   }
 
   // INV-06, INV-14, INV-23: sent again to the same providers, each with its own answer time from
-  // the rejection
+  // the rejection; INV-35: for a Menu at most until 24 h before the Occasion
   private void askAgain(Instant rejectedAt) {
     askedProviders =
         askedProviders.stream()
             .map(
                 asked ->
-                    asked.askedAgain(rejectedAt.plus(AnswerTime.of(type, asked.providerType()))))
+                    asked.askedAgain(
+                        AnswerTime.deadline(type, asked.providerType(), rejectedAt, occasion)))
             .toList();
+  }
+
+  // INV-35: a Menu rejected at or after 24 h before the Occasion leaves the Chef no time to
+  // answer again: the reset deadline would not lie after the rejection
+  private boolean noTimeLeftBeforeTheOccasion(Instant rejectedAt) {
+    return type == HelpType.MENU_PROPOSAL
+        && !rejectedAt.isBefore(
+            AnswerTime.deadline(type, HelpProviderType.CHEF, rejectedAt, occasion));
   }
 
   /** A Help is immutable: marking it swaps it for its marked copy in this request. */
@@ -555,6 +773,11 @@ public final class HelpRequest {
       return List.of();
     }
     List<HelpProviderType> askedTypes = asked.stream().map(AskedProvider::providerType).toList();
+    // INV-35: a Menu request suggests nobody after the Chef timed out; another Chef comes with
+    // INV-30 (planned)
+    if (askedTypes.contains(HelpProviderType.CHEF)) {
+      return List.of();
+    }
     return PROVIDERS_TO_SUGGEST.stream()
         .filter(provider -> !askedTypes.contains(provider))
         .toList();
@@ -602,11 +825,16 @@ public final class HelpRequest {
     }
   }
 
-  // INV-01: the request goes to the providers the cook chose; only they answer
+  // INV-01: the request goes to the providers the cook chose; only they answer; INV-29: for a meal
+  // plan only the Chef picked by name
   private void ensureProviderWasAsked(HelpProvider provider) {
-    if (!askedProviderTypes().contains(provider.type())) {
+    if (!askedProviderTypes().contains(provider.type()) || isAnotherChef(provider)) {
       throw new ProviderNotAsked();
     }
+  }
+
+  private boolean isAnotherChef(HelpProvider provider) {
+    return provider.type() == HelpProviderType.CHEF && !provider.person().equals(Optional.of(chef));
   }
 
   // INV-09, INV-17, INV-26: an answer counts at or before the provider's deadline, not after it
@@ -634,23 +862,17 @@ public final class HelpRequest {
     }
   }
 
-  // INV-38: a request or an answer carries at most 10 pictures, each an https link
-  // (security review SEC-07) of at most 2048 characters (SEC-24, step 3 r26)
-  private static void ensurePicturesMayBeAttached(List<URI> pictures) {
-    if (pictures.size() > MAX_PICTURES) {
-      throw new TooManyPictures();
-    }
-    if (!pictures.stream().allMatch(HelpRequest::isHttpsLink)) {
-      throw new PictureLinkNotSecure();
-    }
-    if (pictures.stream()
-        .anyMatch(picture -> picture.toString().length() > MAX_PICTURE_LINK_LENGTH)) {
-      throw new PictureLinkTooLong();
-    }
+  public CookId chef() {
+    return chef;
   }
 
-  private static boolean isHttpsLink(URI picture) {
-    return "https".equalsIgnoreCase(picture.getScheme());
+  public Occasion occasion() {
+    return occasion;
+  }
+
+  // INV-33: the Grandma Avatar's Menu the Chef is asked to review, if any (F3: kept only)
+  public Optional<URI> reviewOf() {
+    return reviewOf;
   }
 
   public HelpRequestId id() {
