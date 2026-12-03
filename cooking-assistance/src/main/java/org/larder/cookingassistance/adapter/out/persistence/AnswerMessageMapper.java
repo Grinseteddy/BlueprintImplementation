@@ -4,6 +4,11 @@ import java.net.URI;
 import org.larder.cookingassistance.adapter.messaging.generated.Answer;
 import org.larder.cookingassistance.adapter.messaging.generated.CatastropheMitigation;
 import org.larder.cookingassistance.adapter.messaging.generated.CatastropheMitigationAnswerType;
+import org.larder.cookingassistance.adapter.messaging.generated.Course;
+import org.larder.cookingassistance.adapter.messaging.generated.CourseMeal;
+import org.larder.cookingassistance.adapter.messaging.generated.MealType;
+import org.larder.cookingassistance.adapter.messaging.generated.MenuProposal;
+import org.larder.cookingassistance.adapter.messaging.generated.MenuProposalAnswerType;
 import org.larder.cookingassistance.adapter.messaging.generated.PreparationStepExplanation;
 import org.larder.cookingassistance.adapter.messaging.generated.PreparationStepExplanationAnswerType;
 import org.larder.cookingassistance.adapter.messaging.generated.Substitute;
@@ -44,9 +49,20 @@ final class AnswerMessageMapper {
               mitigation.images().stream().map(URI::toString).toList(),
               null);
       case org.larder.cookingassistance.domain.helprequest.MenuProposal menu ->
-          throw new UnsupportedOperationException(
-              "a Menu proposal is not published before step 10 of increment 4");
+          new MenuProposal(
+              MenuProposalAnswerType.MENU_PROPOSAL,
+              menu.note(),
+              menu.servings(),
+              MealType.valueOf(menu.meal().name()),
+              menu.howToServe(),
+              menu.courses().stream().map(AnswerMessageMapper::course).toList(),
+              null);
     };
+  }
+
+  private static Course course(org.larder.cookingassistance.domain.helprequest.Course course) {
+    return new Course(
+        course.step(), new CourseMeal(course.dish(), course.recipe().value(), null), null);
   }
 
   private static Substitute substitute(

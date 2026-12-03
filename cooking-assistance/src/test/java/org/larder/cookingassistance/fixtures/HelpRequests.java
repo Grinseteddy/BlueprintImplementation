@@ -5,6 +5,7 @@ import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
@@ -19,6 +20,8 @@ import org.larder.cookingassistance.domain.helprequest.HelpRequest;
 import org.larder.cookingassistance.domain.helprequest.HelpRequestId;
 import org.larder.cookingassistance.domain.helprequest.HowToStepId;
 import org.larder.cookingassistance.domain.helprequest.IngredientId;
+import org.larder.cookingassistance.domain.helprequest.MenuProposal;
+import org.larder.cookingassistance.domain.helprequest.Occasion;
 import org.larder.cookingassistance.domain.helprequest.PreparationStepExplanation;
 import org.larder.cookingassistance.domain.helprequest.RecipeId;
 import org.larder.cookingassistance.domain.helprequest.Substitute;
@@ -190,5 +193,49 @@ public final class HelpRequests {
                 URI.create("https://img.larder.example/cut-skin.jpg"),
                 URI.create("https://img.larder.example/sauce.jpg"))),
         Clock.offset(SATURDAY_18_40, Duration.ofMinutes(4)));
+  }
+
+  // increment 4: meal plans (B1-S01, B1-S02, US-CA-01a/b)
+
+  /** Chef Marco, picked by name (the spec's example chef id). */
+  public static final CookId MARCO =
+      new CookId(UUID.fromString("39a7aed5-2e50-48c8-8aa6-f3afa9f03f74"));
+
+  /** Thursday 3 December 2026, 19:00 CET. */
+  public static final Clock THURSDAY_19_00 =
+      Clock.fixed(Instant.parse("2026-12-03T18:00:00Z"), ZoneOffset.UTC);
+
+  /** "Mother-in-law visiting", Saturday 5 December 2026, 19:00 CET, 4 guests, vegetarian, 60. */
+  public static final Occasion MOTHER_IN_LAW_VISITING =
+      new Occasion(
+          "Mother-in-law visiting",
+          OffsetDateTime.parse("2026-12-05T19:00:00+01:00"),
+          4,
+          List.of("vegetarian"),
+          new BigDecimal("60"),
+          null);
+
+  /** Premium Lena asks Chef Marco for a Menu, Thursday 19:00 CET. */
+  public static HelpRequest lenaAsksMarcoForAMenu(Occasion occasion, Optional<URI> reviewOf) {
+    return HelpRequest.requestHelpWithMealPlan(
+        HELP_REQUEST_ID,
+        LENA,
+        true,
+        "Menu for my mother-in-law",
+        "She is vegetarian and loves Italian food",
+        occasion,
+        MARCO,
+        reviewOf,
+        THURSDAY_19_00);
+  }
+
+  /** Chef Marco proposes a Menu, Thursday 21:00 CET. */
+  public static void marcoProposes(HelpRequest request, MenuProposal menu) {
+    request.provideHelp(
+        HELP_ID,
+        HelpProvider.chef(MARCO),
+        "An Italian evening",
+        menu,
+        Clock.offset(THURSDAY_19_00, Duration.ofHours(2)));
   }
 }

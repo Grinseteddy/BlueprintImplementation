@@ -3,6 +3,7 @@ package org.larder.cookingassistance.application.contract;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -356,6 +357,47 @@ public abstract class HelpRequestRepositoryContract {
    * Lena's OPEN Hollandaise request: Community until Sat 06:00 in the given state, Grandma asked
    * until Sat 08:00.
    */
+  // increment 4: B1-S01, B3-S06 (US-CA-01a)
+
+  @DisplayName(
+      "a saved meal-plan request is found again with its Chef Marco, its Occasion and its reviewOf link, and Marco named on the asked CHEF side -- B1-S01 US-CA-01a,US-CA-01b INV-27 INV-29 INV-33 contract")
+  @Test
+  void aMealPlanRequestRoundTrips() {
+    URI grandmasMenu =
+        URI.create(
+            "https://larder.example/help-requests/01a1db25-0a00-7000-8000-00000000c0de/helps/01a1db25-0a00-7000-8000-00000000c0df");
+    repository()
+        .save(
+            HelpRequests.lenaAsksMarcoForAMenu(
+                HelpRequests.MOTHER_IN_LAW_VISITING, Optional.of(grandmasMenu)));
+
+    assertThat(repository().findById(HelpRequests.HELP_REQUEST_ID))
+        .hasValueSatisfying(
+            found -> {
+              assertThat(found.chef()).isEqualTo(HelpRequests.MARCO);
+              assertThat(found.occasion()).isEqualTo(HelpRequests.MOTHER_IN_LAW_VISITING);
+              assertThat(found.reviewOf()).contains(grandmasMenu);
+              assertThat(found.askedProviders())
+                  .singleElement()
+                  .extracting(AskedProvider::provider)
+                  .isEqualTo(Optional.of(HelpRequests.MARCO));
+            });
+  }
+
+  @DisplayName(
+      "Marco's deadline Fri 4 Dec 19:00 CET passed and he is still ASKED -> the meal-plan request is due at Fri 19:01 -- B3-S06 US-CA-01a INV-26 INV-31 contract")
+  @Test
+  void aMealPlanRequestPastTheChefsDeadlineIsDue() {
+    repository()
+        .save(
+            HelpRequests.lenaAsksMarcoForAMenu(
+                HelpRequests.MOTHER_IN_LAW_VISITING, Optional.empty()));
+
+    assertThat(repository().findDueForTimeOut(Instant.parse("2026-12-04T18:01:00Z"), 10))
+        .extracting(HelpRequest::id)
+        .containsExactly(HelpRequests.HELP_REQUEST_ID);
+  }
+
   private static HelpRequest hollandaiseWithCommunity(ProviderState community) {
     return HelpRequest.reconstitute(
         HelpRequests.HELP_REQUEST_ID,

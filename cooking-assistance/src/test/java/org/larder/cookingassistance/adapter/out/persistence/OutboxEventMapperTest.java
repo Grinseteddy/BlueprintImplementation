@@ -13,13 +13,18 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.larder.cookingassistance.domain.helprequest.Course;
 import org.larder.cookingassistance.domain.helprequest.HelpProviderType;
 import org.larder.cookingassistance.domain.helprequest.HelpRequest;
 import org.larder.cookingassistance.domain.helprequest.HelpRequestEvent;
+import org.larder.cookingassistance.domain.helprequest.Meal;
+import org.larder.cookingassistance.domain.helprequest.MenuProposal;
+import org.larder.cookingassistance.domain.helprequest.RecipeId;
 import org.larder.cookingassistance.domain.helprequest.Substitute;
 import org.larder.cookingassistance.domain.helprequest.SubstituteIngredient;
 import org.larder.cookingassistance.domain.helprequest.Unit;
@@ -471,6 +476,53 @@ class OutboxEventMapperTest {
     JsonNode answer = payloadOf(request.pullEvents().getFirst()).get("answer");
 
     assertThat(answer.has("recipe")).isFalse();
+    assertNoNulls(answer);
+  }
+
+  // B1-S02: Provide a Menu (increment 4)
+
+  @DisplayName(
+      "HelpProvided with Marco's Menu -> answer with exactly answerType MENU_PROPOSAL, note \"Prepare the soup the day before\", servings 4, meal DINNER, howToServe \"Family style\", course [{step 1, meal {dish Pumpkin soup, recipe}}, {step 2, ...}] in order; no null field -- B1-S02 US-CA-01b INV-32 R2.E1 AsyncAPI HelpProvided MenuProposal (added in step 7, user 2026-12-02)")
+  @Test
+  void helpProvidedWithAMenuCarriesExactlyTheSpecFields() throws Exception {
+    HelpRequest request =
+        HelpRequests.lenaAsksMarcoForAMenu(HelpRequests.MOTHER_IN_LAW_VISITING, Optional.empty());
+    request.pullEvents();
+    RecipeId pumpkinSoup = new RecipeId(UUID.fromString("0d6f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a31"));
+    RecipeId risotto = new RecipeId(UUID.fromString("0d6f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a32"));
+    HelpRequests.marcoProposes(
+        request,
+        new MenuProposal(
+            "Prepare the soup the day before",
+            4,
+            Meal.DINNER,
+            "Family style",
+            List.of(
+                new Course(1, "Pumpkin soup", pumpkinSoup),
+                new Course(2, "Mushroom risotto", risotto))));
+
+    JsonNode answer = payloadOf(request.pullEvents().getFirst()).get("answer");
+
+    assertThat(fieldNames(answer))
+        .containsExactlyInAnyOrder(
+            "answerType", "note", "servings", "meal", "howToServe", "course");
+    assertThat(answer.get("answerType").asText()).isEqualTo("MENU_PROPOSAL");
+    assertThat(answer.get("note").asText()).isEqualTo("Prepare the soup the day before");
+    assertThat(answer.get("servings").asInt()).isEqualTo(4);
+    assertThat(answer.get("meal").asText()).isEqualTo("DINNER");
+    assertThat(answer.get("howToServe").asText()).isEqualTo("Family style");
+    assertThat(answer.get("course")).hasSize(2);
+    assertThat(fieldNames(answer.get("course").get(0))).containsExactlyInAnyOrder("step", "meal");
+    assertThat(answer.get("course").get(0).get("step").asInt()).isEqualTo(1);
+    assertThat(fieldNames(answer.get("course").get(0).get("meal")))
+        .containsExactlyInAnyOrder("dish", "recipe");
+    assertThat(answer.get("course").get(0).get("meal").get("dish").asText())
+        .isEqualTo("Pumpkin soup");
+    assertThat(answer.get("course").get(0).get("meal").get("recipe").asText())
+        .isEqualTo(pumpkinSoup.value().toString());
+    assertThat(answer.get("course").get(1).get("step").asInt()).isEqualTo(2);
+    assertThat(answer.get("course").get(1).get("meal").get("dish").asText())
+        .isEqualTo("Mushroom risotto");
     assertNoNulls(answer);
   }
 }

@@ -287,6 +287,8 @@ class JdbcHelpRequestQueries implements HelpRequestQueries {
                 HelpRequestMapper.toDomain(
                     new AskedProviderRow(
                         rs.getString("provider_type"),
+                        // the provider asked by name (INV-29) is read with step 11 of increment 4
+                        null,
                         rs.getObject("deadline", OffsetDateTime.class).toInstant(),
                         rs.getString("state"))))
         .list();
