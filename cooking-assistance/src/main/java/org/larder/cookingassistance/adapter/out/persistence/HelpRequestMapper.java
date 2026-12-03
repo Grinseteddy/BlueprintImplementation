@@ -1,7 +1,6 @@
 package org.larder.cookingassistance.adapter.out.persistence;
 
 import java.net.URI;
-import java.time.ZoneOffset;
 import java.util.Optional;
 import org.larder.cookingassistance.domain.helprequest.AskedProvider;
 import org.larder.cookingassistance.domain.helprequest.CookId;
@@ -17,7 +16,6 @@ import org.larder.cookingassistance.domain.helprequest.HowToStepId;
 import org.larder.cookingassistance.domain.helprequest.IngredientId;
 import org.larder.cookingassistance.domain.helprequest.Note;
 import org.larder.cookingassistance.domain.helprequest.NoteKind;
-import org.larder.cookingassistance.domain.helprequest.Occasion;
 import org.larder.cookingassistance.domain.helprequest.ProviderState;
 import org.larder.cookingassistance.domain.helprequest.RecipeId;
 
@@ -30,7 +28,6 @@ final class HelpRequestMapper {
   private HelpRequestMapper() {}
 
   static HelpRequestRow toRow(HelpRequest request) {
-    Occasion occasion = request.occasion();
     return new HelpRequestRow(
         request.id().value(),
         request.requester().value(),
@@ -45,14 +42,7 @@ final class HelpRequestMapper {
         request.pictures().stream().map(URI::toString).toList(),
         request.chef() == null ? null : request.chef().value(),
         request.reviewOf().map(URI::toString).orElse(null),
-        occasion == null ? null : occasion.name(),
-        occasion == null ? null : occasion.dateTime().toInstant(),
-        // the instant alone loses the time zone the Cook gave (decided 2026-12-02)
-        occasion == null ? null : occasion.dateTime().getOffset().getId(),
-        occasion == null ? null : occasion.guests(),
-        occasion == null ? null : occasion.dietaryNeeds(),
-        occasion == null ? null : occasion.budget(),
-        occasion == null ? null : occasion.tastes(),
+        OccasionColumns.of(request.occasion()),
         request.status().name(),
         request.version(),
         request.askedProviders().stream().map(HelpRequestMapper::toRow).toList(),
@@ -78,23 +68,10 @@ final class HelpRequestMapper {
         row.helps().stream().map(HelpRequestMapper::toDomain).toList(),
         row.notes().stream().map(HelpRequestMapper::toDomain).toList(),
         row.chef() == null ? null : new CookId(row.chef()),
-        toOccasion(row),
+        // INV-27: only a meal-plan request has an Occasion
+        row.occasion() == null ? null : row.occasion().toOccasion(),
         Optional.ofNullable(row.reviewOf()).map(URI::create),
         row.version());
-  }
-
-  // INV-27: only a meal-plan request has an Occasion
-  private static Occasion toOccasion(HelpRequestRow row) {
-    if (row.occasionAt() == null) {
-      return null;
-    }
-    return new Occasion(
-        row.occasionName(),
-        row.occasionAt().atOffset(ZoneOffset.of(row.occasionUtcOffset())),
-        row.occasionGuests(),
-        row.occasionDietaryNeeds(),
-        row.occasionBudget(),
-        row.occasionTastes());
   }
 
   private static NoteRow toRow(Note note) {

@@ -1,11 +1,10 @@
 package org.larder.cookingassistance.adapter.out.persistence;
 
-import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
+import org.springframework.data.relational.core.mapping.Embedded;
 import org.springframework.data.relational.core.mapping.MappedCollection;
 import org.springframework.data.relational.core.mapping.Table;
 
@@ -25,13 +24,7 @@ record HelpRequestRow(
     List<String> pictures,
     UUID chef,
     String reviewOf,
-    String occasionName,
-    Instant occasionAt,
-    String occasionUtcOffset,
-    Integer occasionGuests,
-    List<String> occasionDietaryNeeds,
-    BigDecimal occasionBudget,
-    String occasionTastes,
+    @Embedded.Nullable(prefix = "occasion_") OccasionColumns occasion,
     String status,
     @Version long version,
     @MappedCollection(idColumn = "help_request_id", keyColumn = "position")

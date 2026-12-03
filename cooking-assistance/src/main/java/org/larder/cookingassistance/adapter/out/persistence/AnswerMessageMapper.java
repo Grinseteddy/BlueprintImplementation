@@ -53,7 +53,7 @@ final class AnswerMessageMapper {
               MenuProposalAnswerType.MENU_PROPOSAL,
               menu.note(),
               menu.servings(),
-              MealType.valueOf(menu.meal().name()),
+              MealType.fromValue(menu.meal().name()),
               menu.howToServe(),
               menu.courses().stream().map(AnswerMessageMapper::course).toList(),
               null);
