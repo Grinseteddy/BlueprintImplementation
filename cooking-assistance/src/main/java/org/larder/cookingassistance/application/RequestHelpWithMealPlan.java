@@ -9,7 +9,7 @@ import org.larder.cookingassistance.domain.helprequest.HelpRequestId;
 import org.larder.cookingassistance.domain.helprequest.HelpRequestRepository;
 import org.larder.cookingassistance.domain.helprequest.Occasion;
 
-// cmd: Request help with a meal plan · agg: Help Request · slice: B1-S01, story: US-CA-01a/b
+// cmd: Request help meal plan · agg: Help Request · slice: B1-S01, story: US-CA-01a/b
 /** Use case: a premium cook asks a Chef, picked by name, for a Menu for an Occasion. */
 public class RequestHelpWithMealPlan {
 
@@ -25,7 +25,7 @@ public class RequestHelpWithMealPlan {
 
   public HelpRequestId execute(Command command) {
     // ADR0013: only cooks request help
-    command.actor().require(Role.COOK, "Request help with a meal plan");
+    command.actor().require(Role.COOK, "Request help meal plan");
     HelpRequest request =
         HelpRequest.requestHelpWithMealPlan(
             new HelpRequestId(ids.next()),
