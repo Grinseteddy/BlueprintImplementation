@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.larder.cookingassistance.domain.helprequest.CatastropheMitigation;
 import org.larder.cookingassistance.domain.helprequest.CookId;
+import org.larder.cookingassistance.domain.helprequest.Course;
 import org.larder.cookingassistance.domain.helprequest.HelpId;
 import org.larder.cookingassistance.domain.helprequest.HelpProvider;
 import org.larder.cookingassistance.domain.helprequest.HelpProviderType;
@@ -20,6 +21,7 @@ import org.larder.cookingassistance.domain.helprequest.HelpRequest;
 import org.larder.cookingassistance.domain.helprequest.HelpRequestId;
 import org.larder.cookingassistance.domain.helprequest.HowToStepId;
 import org.larder.cookingassistance.domain.helprequest.IngredientId;
+import org.larder.cookingassistance.domain.helprequest.Meal;
 import org.larder.cookingassistance.domain.helprequest.MenuProposal;
 import org.larder.cookingassistance.domain.helprequest.Occasion;
 import org.larder.cookingassistance.domain.helprequest.PreparationStepExplanation;
@@ -237,5 +239,40 @@ public final class HelpRequests {
         "An Italian evening",
         menu,
         Clock.offset(THURSDAY_19_00, Duration.ofHours(2)));
+  }
+
+  /** Tuesday 1 December 2026, 10:00 CET. */
+  public static final Clock TUESDAY_10_00 =
+      Clock.fixed(Instant.parse("2026-12-01T09:00:00Z"), ZoneOffset.UTC);
+
+  /** Lena asks Marco on Tuesday 10:00 for Saturday 19:00; Marco answers at once. */
+  public static HelpRequest lenaAsksMarcoTuesdayAndHeAnswers() {
+    HelpRequest request =
+        HelpRequest.requestHelpWithMealPlan(
+            HELP_REQUEST_ID,
+            LENA,
+            true,
+            "Menu for my mother-in-law",
+            "She is vegetarian and loves Italian food",
+            MOTHER_IN_LAW_VISITING,
+            MARCO,
+            Optional.empty(),
+            TUESDAY_10_00);
+    request.provideHelp(
+        HELP_ID,
+        HelpProvider.chef(MARCO),
+        "An Italian evening",
+        new MenuProposal(
+            "Prepare the soup the day before",
+            4,
+            Meal.DINNER,
+            null,
+            List.of(
+                new Course(
+                    1,
+                    "Pumpkin soup",
+                    new RecipeId(UUID.fromString("0d6f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a31"))))),
+        TUESDAY_10_00);
+    return request;
   }
 }

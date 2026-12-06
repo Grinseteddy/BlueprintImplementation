@@ -174,4 +174,28 @@ class AcceptHelpTest {
         HelpRequests.FRIDAY_18_10);
     helpRequests.save(meanwhile);
   }
+
+  // increment 4: B3-S04 on a meal-plan request (US-CA-01b)
+
+  @DisplayName(
+      "Lena accepts Marco's Menu -> saved CLOSED, HelpAccepted from Marco saved -- B3-S04 US-CA-01b INV-34 R4.E1")
+  @Test
+  void lenaAcceptsMarcosMenu() {
+    helpRequests.clear();
+    helpRequests.save(HelpRequests.lenaAsksMarcoTuesdayAndHeAnswers());
+    AcceptHelp onWednesday18_00 = new AcceptHelp(helpRequests, at("2026-12-02T17:00:00Z"));
+
+    onWednesday18_00.execute(acceptanceBy(LENA, HelpRequests.HELP_ID));
+
+    assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().status())
+        .isEqualTo(HelpRequestStatus.CLOSED);
+    assertThat(helpRequests.recordedEvents())
+        .last()
+        .isInstanceOfSatisfying(
+            HelpAccepted.class,
+            accepted -> {
+              assertThat(accepted.helpProviderType()).isEqualTo(HelpProviderType.CHEF);
+              assertThat(accepted.helpProvider()).contains(HelpRequests.MARCO);
+            });
+  }
 }

@@ -31,6 +31,7 @@ import org.larder.cookingassistance.domain.helprequest.InvalidHelpRequestState;
 import org.larder.cookingassistance.domain.helprequest.Substitute;
 import org.larder.cookingassistance.domain.helprequest.SubstituteRejectedBefore;
 import org.larder.cookingassistance.domain.helprequest.Substitutes;
+import org.larder.cookingassistance.domain.helprequest.TextRequired;
 import org.larder.cookingassistance.fixtures.HelpRequests;
 
 /**
@@ -351,6 +352,26 @@ class ProvideGrandmaAvatarHelpTest {
     assertThatThrownBy(() -> catastropheHandler(Duration.ofMinutes(7)).handle(grandmaMitigates(M1)))
         .isInstanceOfSatisfying(
             AnswerTooLate.class, rejection -> assertThat(rejection.rule()).isEqualTo("INV-09"));
+    assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().helps()).isEmpty();
+  }
+
+  // increment 4: INV-40 on Grandma's answers
+
+  @DisplayName(
+      "Grandma's answer with a blank answer title -> TextRequired propagates unchanged (rule INV-40; named outcome: dead-lettered with its rule, step 9), no Help saved -- B3-S02 US-CA-03 INV-40")
+  @Test
+  void aBlankAnswerTitleFromGrandmaPropagates() {
+    ProvideGrandmaAvatarHelp.GrandmaAnswer blankTitle =
+        new ProvideGrandmaAvatarHelp.GrandmaAnswer(
+            M1, HelpRequests.HELP_REQUEST_ID, " ", HelpRequests.BUTTER_WITH_THREE_PHOTOS);
+
+    assertThatThrownBy(() -> handler.handle(blankTitle))
+        .isInstanceOfSatisfying(
+            TextRequired.class,
+            rejection -> {
+              assertThat(rejection.rule()).isEqualTo("INV-40");
+              assertThat(rejection.field()).isEqualTo("answerTitle");
+            });
     assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().helps()).isEmpty();
   }
 }

@@ -23,6 +23,7 @@ import org.larder.cookingassistance.domain.helprequest.HelpType;
 import org.larder.cookingassistance.domain.helprequest.NoHelpProviderChosen;
 import org.larder.cookingassistance.domain.helprequest.PictureLinkNotSecure;
 import org.larder.cookingassistance.domain.helprequest.RecipeId;
+import org.larder.cookingassistance.domain.helprequest.TextRequired;
 import org.larder.cookingassistance.domain.helprequest.TooManyPictures;
 import org.larder.cookingassistance.fixtures.HelpRequests;
 
@@ -209,6 +210,31 @@ class RequestHelpWithCatastropheTest {
                 useCase.execute(
                     lenaAsksAboutBurntChicken(chefOnly, HelpProviderType.GRANDMA_AVATAR)))
         .isInstanceOf(NotAuthorized.class);
+    assertNothingSaved();
+  }
+
+  // increment 4: INV-40 for every kind of request
+
+  @DisplayName(
+      "a blank title -> TextRequired passes through unchanged (rule INV-40, field title), nothing saved -- B4-S01 US-CA-04 INV-40")
+  @Test
+  void aBlankTitleIsRejected() {
+    RequestHelpWithCatastrophe.Command blankTitle =
+        new RequestHelpWithCatastrophe.Command(
+            LENA_AS_COOK,
+            "",
+            "The skin is black on one side",
+            Optional.of(HelpRequests.ROAST_CHICKEN),
+            List.of(),
+            Set.of(HelpProviderType.GRANDMA_AVATAR));
+
+    assertThatThrownBy(() -> useCase.execute(blankTitle))
+        .isInstanceOfSatisfying(
+            TextRequired.class,
+            rejection -> {
+              assertThat(rejection.rule()).isEqualTo("INV-40");
+              assertThat(rejection.field()).isEqualTo("title");
+            });
     assertNothingSaved();
   }
 }

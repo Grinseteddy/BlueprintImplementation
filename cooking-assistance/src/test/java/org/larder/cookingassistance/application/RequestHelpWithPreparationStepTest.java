@@ -16,6 +16,7 @@ import org.larder.cookingassistance.domain.helprequest.NoHelpProviderChosen;
 import org.larder.cookingassistance.domain.helprequest.PreparationStepRequired;
 import org.larder.cookingassistance.domain.helprequest.RecipeId;
 import org.larder.cookingassistance.domain.helprequest.RecipeRequired;
+import org.larder.cookingassistance.domain.helprequest.TextRequired;
 import org.larder.cookingassistance.fixtures.HelpRequests;
 
 /**
@@ -147,6 +148,31 @@ class RequestHelpWithPreparationStepTest {
 
     assertThatThrownBy(() -> useCase.execute(lenaAsksGrandmaAboutStep4(chefOnly)))
         .isInstanceOf(NotAuthorized.class);
+    assertNothingSaved();
+  }
+
+  // increment 4: INV-40 for every kind of request
+
+  @DisplayName(
+      "a blank title -> TextRequired passes through unchanged (rule INV-40, field title), nothing saved -- B3-S01 US-CA-03 INV-40")
+  @Test
+  void aBlankTitleIsRejected() {
+    RequestHelpWithPreparationStep.Command blankTitle =
+        new RequestHelpWithPreparationStep.Command(
+            LENA_AS_COOK,
+            " ",
+            "Step 4 of my Hollandaise keeps splitting",
+            HelpRequests.HOLLANDAISE,
+            HelpRequests.STEP_4,
+            Set.of(HelpProviderType.GRANDMA_AVATAR));
+
+    assertThatThrownBy(() -> useCase.execute(blankTitle))
+        .isInstanceOfSatisfying(
+            TextRequired.class,
+            rejection -> {
+              assertThat(rejection.rule()).isEqualTo("INV-40");
+              assertThat(rejection.field()).isEqualTo("title");
+            });
     assertNothingSaved();
   }
 }

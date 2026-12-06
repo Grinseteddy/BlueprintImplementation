@@ -3,6 +3,8 @@ package org.larder.cookingassistance.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -10,6 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.larder.cookingassistance.application.fakes.InMemoryHelpRequestRepository;
+import org.larder.cookingassistance.domain.helprequest.CancellationReason;
 import org.larder.cookingassistance.domain.helprequest.ConcurrencyConflict;
 import org.larder.cookingassistance.domain.helprequest.CookId;
 import org.larder.cookingassistance.domain.helprequest.Help;
@@ -168,5 +171,30 @@ class CancelHelpRequestTest {
             NotAuthorized.class, refusal -> assertThat(refusal.code()).isEqualTo("NOT_REQUESTER"));
     assertThat(new NotAuthorized("Provide Help as CHEF", Role.COMMUNITY).code())
         .isEqualTo("NOT_AUTHORIZED");
+  }
+
+  // increment 4: B3-S03 on a meal-plan request (US-CA-01b)
+
+  @DisplayName(
+      "Lena cancels her request to Marco before any answer -> saved CANCELLED, HelpRequestCancelled with reason COOK saved -- B3-S03 US-CA-01b INV-34 R7.E7")
+  @Test
+  void lenaCancelsHerMealPlanRequest() {
+    helpRequests.clear();
+    helpRequests.save(
+        HelpRequests.lenaAsksMarcoForAMenu(HelpRequests.MOTHER_IN_LAW_VISITING, Optional.empty()));
+    CancelHelpRequest onThursday21_00 =
+        new CancelHelpRequest(
+            helpRequests, Clock.offset(HelpRequests.THURSDAY_19_00, Duration.ofHours(2)));
+
+    onThursday21_00.execute(
+        new CancelHelpRequest.Command(LENA, HelpRequests.HELP_REQUEST_ID, Optional.empty()));
+
+    assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().status())
+        .isEqualTo(HelpRequestStatus.CANCELLED);
+    assertThat(helpRequests.recordedEvents())
+        .last()
+        .isInstanceOfSatisfying(
+            HelpRequestCancelled.class,
+            cancelled -> assertThat(cancelled.reason()).isEqualTo(CancellationReason.COOK));
   }
 }
