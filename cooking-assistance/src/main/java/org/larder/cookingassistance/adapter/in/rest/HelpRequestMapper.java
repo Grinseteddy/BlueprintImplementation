@@ -1,9 +1,7 @@
 package org.larder.cookingassistance.adapter.in.rest;
 
-import java.net.URI;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -72,8 +70,8 @@ final class HelpRequestMapper {
         body.getTitle(),
         body.getDescription(),
         Optional.ofNullable(body.getRecipe()).map(RecipeId::new),
-        // the spec's optional pictures array: absent means no pictures (INV-19)
-        Objects.requireNonNullElse(body.getPictures(), List.<URI>of()),
+        // INV-19: no pictures given, no pictures
+        OptionalArrays.emptyWhenAbsent(body.getPictures()),
         preferredProviders(body));
   }
 
@@ -94,7 +92,7 @@ final class HelpRequestMapper {
         occasion.getName(),
         occasion.getDateTime(),
         occasion.getGuests(),
-        Objects.requireNonNullElse(occasion.getDietaryNeeds(), List.<String>of()),
+        OptionalArrays.emptyWhenAbsent(occasion.getDietaryNeeds()),
         occasion.getBudget(),
         occasion.getTastes());
   }

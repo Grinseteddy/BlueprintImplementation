@@ -1,8 +1,5 @@
 package org.larder.cookingassistance.adapter.in.rest;
 
-import java.net.URI;
-import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.larder.cookingassistance.adapter.in.rest.generated.model.Answer;
@@ -59,7 +56,7 @@ final class HelpMapper {
               new RecipeId(explanation.getRecipe()),
               new HowToStepId(explanation.getHowToStep()),
               explanation.getDescription(),
-              pictures(explanation.getImages()));
+              OptionalArrays.emptyWhenAbsent(explanation.getImages()));
       case org.larder.cookingassistance.adapter.in.rest.generated.model.Substitutes substitutes ->
           new Substitutes(
               new RecipeId(substitutes.getRecipe()),
@@ -70,7 +67,7 @@ final class HelpMapper {
               // INV-37: a mitigation may name no recipe
               Optional.ofNullable(mitigation.getRecipe()).map(RecipeId::new).orElse(null),
               mitigation.getExplanation(),
-              pictures(mitigation.getImages()));
+              OptionalArrays.emptyWhenAbsent(mitigation.getImages()));
       case org.larder.cookingassistance.adapter.in.rest.generated.model.MenuProposal menu ->
           new MenuProposal(
               menu.getNote(),
@@ -80,11 +77,6 @@ final class HelpMapper {
               menu.getCourse().stream().map(HelpMapper::toCourse).toList());
       default -> throw new NotImplemented("provideHelp with " + answer.getClass().getSimpleName());
     };
-  }
-
-  /** Images are optional in the spec: no images, no pictures. */
-  private static List<URI> pictures(@Nullable List<URI> images) {
-    return Objects.requireNonNullElse(images, List.of());
   }
 
   // INV-32: each course names its dish and recipe; courses served together share a step

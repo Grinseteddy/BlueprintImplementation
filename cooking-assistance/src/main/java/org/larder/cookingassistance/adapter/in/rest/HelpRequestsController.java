@@ -9,6 +9,7 @@ import org.larder.cookingassistance.adapter.in.rest.generated.model.HelpRequestL
 import org.larder.cookingassistance.adapter.in.rest.generated.model.HelpRequestPage;
 import org.larder.cookingassistance.adapter.in.rest.generated.model.HelpRequestStatus;
 import org.larder.cookingassistance.adapter.in.rest.generated.model.HelpType;
+import org.larder.cookingassistance.application.Actor;
 import org.larder.cookingassistance.application.CancelHelpRequest;
 import org.larder.cookingassistance.application.HelpRequestNotFound;
 import org.larder.cookingassistance.application.HelpRequestQueries;
@@ -57,21 +58,21 @@ class HelpRequestsController implements HelpRequestsApi {
   @Override
   public ResponseEntity<HelpRequestLink> createHelpRequest(
       String version, HelpRequestCreate helpRequestCreate) {
+    Actor actor = CurrentActor.get();
     HelpRequestId id =
         switch (helpRequestCreate.getType()) {
           case PREPARATION_STEP_EXPLANATION ->
               requestHelpWithPreparationStep.execute(
-                  HelpRequestMapper.toPreparationStepCommand(
-                      CurrentActor.get(), helpRequestCreate));
+                  HelpRequestMapper.toPreparationStepCommand(actor, helpRequestCreate));
           case INGREDIENT_SUBSTITUTE ->
               requestHelpWithIngredient.execute(
-                  HelpRequestMapper.toIngredientCommand(CurrentActor.get(), helpRequestCreate));
+                  HelpRequestMapper.toIngredientCommand(actor, helpRequestCreate));
           case STEPS_TO_MITIGATE_CATASTROPHE ->
               requestHelpWithCatastrophe.execute(
-                  HelpRequestMapper.toCatastropheCommand(CurrentActor.get(), helpRequestCreate));
+                  HelpRequestMapper.toCatastropheCommand(actor, helpRequestCreate));
           case MENU_PROPOSAL ->
               requestHelpWithMealPlan.execute(
-                  HelpRequestMapper.toMealPlanCommand(CurrentActor.get(), helpRequestCreate));
+                  HelpRequestMapper.toMealPlanCommand(actor, helpRequestCreate));
           default -> throw new NotImplemented("createHelpRequest " + helpRequestCreate.getType());
         };
     return ResponseEntity.status(HttpStatus.CREATED)
