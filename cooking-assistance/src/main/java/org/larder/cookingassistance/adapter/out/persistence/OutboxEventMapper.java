@@ -15,12 +15,14 @@ import org.larder.cookingassistance.adapter.messaging.generated.HelpProviderType
 import org.larder.cookingassistance.adapter.messaging.generated.HelpRejectedPayload;
 import org.larder.cookingassistance.adapter.messaging.generated.HelpRejectedStatus;
 import org.larder.cookingassistance.adapter.messaging.generated.HelpRequestCancelledPayload;
+import org.larder.cookingassistance.adapter.messaging.generated.HelpRequestCancelledReason;
 import org.larder.cookingassistance.adapter.messaging.generated.HelpRequestCancelledStatus;
 import org.larder.cookingassistance.adapter.messaging.generated.HelpRequestCreatedPayload;
 import org.larder.cookingassistance.adapter.messaging.generated.HelpRequestCreatedStatus;
 import org.larder.cookingassistance.adapter.messaging.generated.HelpRequestTimedOutPayload;
 import org.larder.cookingassistance.adapter.messaging.generated.HelpRequestTimedOutStatus;
 import org.larder.cookingassistance.adapter.messaging.generated.HelpType;
+import org.larder.cookingassistance.adapter.messaging.generated.Occasion;
 import org.larder.cookingassistance.domain.helprequest.CookId;
 import org.larder.cookingassistance.domain.helprequest.HelpAccepted;
 import org.larder.cookingassistance.domain.helprequest.HelpProvided;
@@ -67,9 +69,11 @@ final class OutboxEventMapper {
                 event.ingredientName(),
                 event.substituteRequirements(),
                 pictures(event.pictures()),
-                null,
-                null,
-                null,
+                // INV-29: the Chef picked by name, only for a meal-plan request
+                event.chef() == null ? null : event.chef().value(),
+                occasion(event.occasion()),
+                // INV-33: the Grandma Avatar menu the Chef is asked to review, if any
+                event.reviewOf().map(URI::toString).orElse(null),
                 askedProviders(event.askedProviders()),
                 null,
                 HelpRequestCreatedStatus.fromValue(event.status().name()),
@@ -106,8 +110,8 @@ final class OutboxEventMapper {
                 event.helpRequest().value(),
                 event.helpRequester().value(),
                 event.note().orElse(null),
-                // the reason (AsyncAPI 1.0.16) comes with step 10 of increment 4; absent until then
-                null,
+                // INV-35: why it was cancelled (the Cook, or no time left before the Occasion)
+                HelpRequestCancelledReason.fromValue(event.reason().name()),
                 askedProviders(event.askedProviders()),
                 HelpRequestCancelledStatus.fromValue(event.helpRequestStatus().name()),
                 utc(event.occurredAt()),
@@ -171,8 +175,28 @@ final class OutboxEventMapper {
         .map(
             provider ->
                 new AskedProvider(
-                    providerType(provider.providerType()), null, utc(provider.deadline()), null))
+                    providerType(provider.providerType()),
+                    // INV-29: the provider asked by name (a Chef), absent for the others
+                    provider.provider().map(CookId::value).orElse(null),
+                    utc(provider.deadline()),
+                    null))
         .toList();
+  }
+
+  // INV-27: the Occasion as the Cook gave it; optional fields absent, never null or empty
+  private static Occasion occasion(
+      org.larder.cookingassistance.domain.helprequest.Occasion occasion) {
+    if (occasion == null) {
+      return null;
+    }
+    return new Occasion(
+        occasion.name(),
+        occasion.dateTime(),
+        occasion.guests(),
+        occasion.dietaryNeeds().isEmpty() ? null : occasion.dietaryNeeds(),
+        occasion.budget() == null ? null : occasion.budget().doubleValue(),
+        occasion.tastes(),
+        null);
   }
 
   private static HelpProviderType providerType(

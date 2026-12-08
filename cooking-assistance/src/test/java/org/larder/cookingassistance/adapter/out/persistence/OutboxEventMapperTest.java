@@ -5,8 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
+import java.net.URI;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -24,6 +27,7 @@ import org.larder.cookingassistance.domain.helprequest.HelpRequest;
 import org.larder.cookingassistance.domain.helprequest.HelpRequestEvent;
 import org.larder.cookingassistance.domain.helprequest.Meal;
 import org.larder.cookingassistance.domain.helprequest.MenuProposal;
+import org.larder.cookingassistance.domain.helprequest.Occasion;
 import org.larder.cookingassistance.domain.helprequest.RecipeId;
 import org.larder.cookingassistance.domain.helprequest.Substitute;
 import org.larder.cookingassistance.domain.helprequest.SubstituteIngredient;
@@ -107,7 +111,7 @@ class OutboxEventMapperTest {
   }
 
   @DisplayName(
-      "HelpRequestCancelled with note 'an ice cube saved it' -> event_type HelpRequestCancelled, payload with exactly helpRequest, helpRequester, note, askedProviders[providerType, deadline], helpRequestStatus CANCELLED, occurredAt and no null field -- B3-S03 US-CA-03 INV-08 R7.E1 AsyncAPI HelpRequestCancelled")
+      "HelpRequestCancelled with note 'an ice cube saved it' -> event_type HelpRequestCancelled, payload with exactly helpRequest, helpRequester, note, reason COOK, askedProviders[providerType, deadline], helpRequestStatus CANCELLED, occurredAt and no null field -- B3-S03 US-CA-03,US-CA-01b INV-08 R7.E1 AsyncAPI HelpRequestCancelled (reason added with AsyncAPI 1.0.16, user 2026-12-08)")
   @Test
   void helpRequestCancelledCarriesExactlyTheSpecFields() throws Exception {
     HelpRequest request = HelpRequests.lenaAsksAboutStep4(HelpProviderType.GRANDMA_AVATAR);
@@ -123,12 +127,14 @@ class OutboxEventMapperTest {
         .containsExactlyInAnyOrder(
             "helpRequest",
             "helpRequester",
+            "reason",
             "note",
             "askedProviders",
             "helpRequestStatus",
             "occurredAt");
     assertThat(fieldNames(payload.get("askedProviders").get(0)))
         .containsExactlyInAnyOrder("providerType", "deadline");
+    assertThat(payload.get("reason").asText()).isEqualTo("COOK");
     assertNoNulls(payload);
   }
 
@@ -524,5 +530,158 @@ class OutboxEventMapperTest {
     assertThat(answer.get("course").get(1).get("meal").get("dish").asText())
         .isEqualTo("Mushroom risotto");
     assertNoNulls(answer);
+  }
+
+  // increment 4: B1-S01, B3-S03, B3-S05 (US-CA-01a/b)
+
+  @DisplayName(
+      "HelpRequestCreated of Lena's meal-plan request -> type MENU_PROPOSAL, chef Marco, occasion {name 'Mother-in-law visiting', dateTime, guests 4, dietaryNeeds [vegetarian], budget 60}, askedProviders [{CHEF, provider Marco, deadline}], no recipe, howToStep, ingredient or pictures; no null field -- B1-S01 US-CA-01a INV-27 INV-29 AsyncAPI HelpRequestCreated")
+  @Test
+  void helpRequestCreatedForAMealPlanCarriesChefAndOccasion() throws Exception {
+    HelpRequest request =
+        HelpRequests.lenaAsksMarcoForAMenu(HelpRequests.MOTHER_IN_LAW_VISITING, Optional.empty());
+
+    JsonNode payload = payloadOf(request.pullEvents().getFirst());
+
+    assertThat(fieldNames(payload))
+        .containsExactlyInAnyOrder(
+            "helpRequestId",
+            "requester",
+            "title",
+            "type",
+            "description",
+            "chef",
+            "occasion",
+            "askedProviders",
+            "status",
+            "occurredAt");
+    assertThat(payload.get("type").asText()).isEqualTo("MENU_PROPOSAL");
+    assertThat(payload.get("chef").asText()).isEqualTo(HelpRequests.MARCO.value().toString());
+    JsonNode occasion = payload.get("occasion");
+    assertThat(occasion.get("name").asText()).isEqualTo("Mother-in-law visiting");
+    assertThat(occasion.get("guests").asInt()).isEqualTo(4);
+    assertThat(occasion.get("dietaryNeeds"))
+        .extracting(JsonNode::asText)
+        .containsExactly("vegetarian");
+    assertThat(occasion.get("budget").decimalValue()).isEqualByComparingTo("60");
+    JsonNode asked = payload.get("askedProviders").get(0);
+    assertThat(asked.get("providerType").asText()).isEqualTo("CHEF");
+    assertThat(asked.get("provider").asText()).isEqualTo(HelpRequests.MARCO.value().toString());
+    assertNoNulls(payload);
+  }
+
+  @DisplayName(
+      "the occasion's dateTime is written as 2026-12-05T19:00:00+01:00, the offset the Cook gave (decided 2026-12-08), while occurredAt and deadlines stay UTC -- B1-S01 US-CA-01a INV-27 AsyncAPI Occasion")
+  @Test
+  void theOccasionKeepsTheCooksOffset() throws Exception {
+    HelpRequest request =
+        HelpRequests.lenaAsksMarcoForAMenu(HelpRequests.MOTHER_IN_LAW_VISITING, Optional.empty());
+
+    JsonNode payload = payloadOf(request.pullEvents().getFirst());
+
+    assertThat(payload.get("occasion").get("dateTime").asText())
+        .isEqualTo("2026-12-05T19:00:00+01:00");
+    assertThat(payload.get("occurredAt").asText()).endsWith("Z");
+    assertThat(payload.get("askedProviders").get(0).get("deadline").asText()).endsWith("Z");
+  }
+
+  @DisplayName(
+      "an Occasion without name, budget, tastes and dietary needs -> occasion with dateTime and guests only (optional fields absent, never null or []) -- B1-S01 US-CA-01a INV-27 AsyncAPI Occasion")
+  @Test
+  void aBareOccasionHasNoOptionalFields() throws Exception {
+    Occasion bare =
+        new Occasion(
+            null, OffsetDateTime.parse("2026-12-05T19:00:00+01:00"), 2, List.of(), null, null);
+    HelpRequest request = HelpRequests.lenaAsksMarcoForAMenu(bare, Optional.empty());
+
+    JsonNode occasion = payloadOf(request.pullEvents().getFirst()).get("occasion");
+
+    assertThat(fieldNames(occasion)).containsExactlyInAnyOrder("dateTime", "guests");
+    assertNoNulls(occasion);
+  }
+
+  @DisplayName(
+      "HelpRequestCreated of Lena's request to review Grandma's Menu -> reviewOf is the link -- B1-S01 US-CA-01b INV-33 R6.E1 AsyncAPI HelpRequestCreated")
+  @Test
+  void theReviewOfLinkIsCarried() throws Exception {
+    URI grandmasMenu =
+        URI.create(
+            "https://larder.example/help-requests/01a1db25-0a00-7000-8000-00000000c0de/helps/01a1db25-0a00-7000-8000-00000000c0df");
+    HelpRequest request =
+        HelpRequests.lenaAsksMarcoForAMenu(
+            HelpRequests.MOTHER_IN_LAW_VISITING, Optional.of(grandmasMenu));
+
+    JsonNode payload = payloadOf(request.pullEvents().getFirst());
+
+    assertThat(payload.path("reviewOf").asText()).isEqualTo(grandmasMenu.toString());
+  }
+
+  @DisplayName(
+      "HelpRequestCreated of a step-4 request -> no chef, occasion or reviewOf; askedProviders without provider -- B3-S01 US-CA-03 AsyncAPI HelpRequestCreated (guard)")
+  @Test
+  void aStepRequestHasNoMealPlanFields() throws Exception {
+    HelpRequest request = HelpRequests.lenaAsksAboutStep4(HelpProviderType.COMMUNITY);
+
+    JsonNode payload = payloadOf(request.pullEvents().getFirst());
+
+    assertThat(payload.has("chef")).isFalse();
+    assertThat(payload.has("occasion")).isFalse();
+    assertThat(payload.has("reviewOf")).isFalse();
+    assertThat(fieldNames(payload.get("askedProviders").get(0)))
+        .containsExactlyInAnyOrder("providerType", "deadline");
+  }
+
+  @DisplayName(
+      "HelpRequestCancelled after Lena cancels her request to Marco -> reason COOK, askedProviders [{CHEF, provider Marco}] -- B3-S03 US-CA-01b INV-34 R7.E7 AsyncAPI HelpRequestCancelled")
+  @Test
+  void cancelledByLenaCarriesReasonCook() throws Exception {
+    HelpRequest request =
+        HelpRequests.lenaAsksMarcoForAMenu(HelpRequests.MOTHER_IN_LAW_VISITING, Optional.empty());
+    request.pullEvents();
+    request.cancel(
+        Optional.empty(), Clock.offset(HelpRequests.THURSDAY_19_00, Duration.ofHours(2)));
+
+    JsonNode payload = payloadOf(request.pullEvents().getFirst());
+
+    assertThat(payload.path("reason").asText()).isEqualTo("COOK");
+    assertThat(payload.get("askedProviders").get(0).get("provider").asText())
+        .isEqualTo(HelpRequests.MARCO.value().toString());
+  }
+
+  @DisplayName(
+      "HelpRequestCancelled after Lena rejects Marco's Menu Fri 21:00 -> reason NO_TIME_LEFT -- B3-S05 US-CA-01b INV-35 R7.E6 AsyncAPI HelpRequestCancelled")
+  @Test
+  void cancelledForNoTimeLeftCarriesItsReason() throws Exception {
+    HelpRequest request = HelpRequests.lenaAsksMarcoTuesdayAndHeAnswers();
+    request.pullEvents();
+    request.reject(
+        HelpRequests.HELP_ID,
+        "Too much meat for her",
+        Clock.fixed(Instant.parse("2026-12-04T20:00:00Z"), ZoneOffset.UTC));
+    HelpRequestEvent cancelled = request.pullEvents().get(1);
+
+    JsonNode payload = payloadOf(cancelled);
+
+    assertThat(OutboxEventMapper.toOutboxEvent(cancelled).eventType())
+        .isEqualTo("HelpRequestCancelled");
+    assertThat(payload.path("reason").asText()).isEqualTo("NO_TIME_LEFT");
+  }
+
+  @DisplayName(
+      "HelpRejected of Marco's Menu Wed 18:00 -> askedProviders [{CHEF, provider Marco, deadline 2026-12-04T17:00:00Z}] -- B3-S05 US-CA-01b INV-29 INV-34 R7.E3 AsyncAPI HelpRejected")
+  @Test
+  void rejectedMenuAsksMarcoAgainByName() throws Exception {
+    HelpRequest request = HelpRequests.lenaAsksMarcoTuesdayAndHeAnswers();
+    request.pullEvents();
+    request.reject(
+        HelpRequests.HELP_ID,
+        "Too much meat for her",
+        Clock.fixed(Instant.parse("2026-12-02T17:00:00Z"), ZoneOffset.UTC));
+
+    JsonNode asked = payloadOf(request.pullEvents().getFirst()).get("askedProviders").get(0);
+
+    assertThat(asked.get("providerType").asText()).isEqualTo("CHEF");
+    assertThat(asked.get("provider").asText()).isEqualTo(HelpRequests.MARCO.value().toString());
+    assertThat(asked.get("deadline").asText()).isEqualTo("2026-12-04T17:00:00Z");
   }
 }

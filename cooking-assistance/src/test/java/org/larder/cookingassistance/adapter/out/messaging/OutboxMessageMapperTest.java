@@ -360,4 +360,36 @@ class OutboxMessageMapperTest {
         .isInstanceOf(InvalidOutgoingMessage.class)
         .hasMessageContaining("explanation");
   }
+
+  // increment 4: B1-S01 (US-CA-01a)
+
+  @DisplayName(
+      "the HelpRequestCreated message of Lena's meal-plan request (chef, occasion with +01:00, askedProviders with provider) validates against the spec's send schema; with occasion.guests removed -> InvalidOutgoingMessage (the check reaches into the occasion) -- B1-S01 US-CA-01a op publishHelpRequestCreated")
+  @Test
+  void aMealPlanHelpRequestCreatedValidatesAgainstTheSpec() {
+    String mealPlan =
+        """
+        {"helpRequestId":"%s","requester":"%s","title":"Menu for my mother-in-law",
+         "type":"MENU_PROPOSAL","description":"She is vegetarian and loves Italian food",
+         "chef":"%s",
+         "occasion":{"name":"Mother-in-law visiting","dateTime":"2026-12-05T19:00:00+01:00",
+                     "guests":4,"dietaryNeeds":["vegetarian"],"budget":60.0},
+         "askedProviders":[{"providerType":"CHEF","provider":"%s",
+                            "deadline":"2026-12-04T18:00:00Z"}],
+         "status":"OPEN","occurredAt":"2026-12-03T18:00:00Z"}"""
+            .formatted(
+                REQUEST,
+                HelpRequests.LENA.value(),
+                HelpRequests.MARCO.value(),
+                HelpRequests.MARCO.value());
+    String withoutGuests = mealPlan.replace("\"guests\":4,", "");
+
+    assertThat(mapper.toMessage(new OutboxRecord(44, REQUEST, "HelpRequestCreated", mealPlan)))
+        .isNotNull();
+    assertThatThrownBy(
+            () ->
+                mapper.toMessage(
+                    new OutboxRecord(45, REQUEST, "HelpRequestCreated", withoutGuests)))
+        .isInstanceOf(InvalidOutgoingMessage.class);
+  }
 }
