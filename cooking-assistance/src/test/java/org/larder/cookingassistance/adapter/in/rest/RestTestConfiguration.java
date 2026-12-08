@@ -14,6 +14,7 @@ import org.larder.cookingassistance.application.ProvideHelp;
 import org.larder.cookingassistance.application.RejectHelp;
 import org.larder.cookingassistance.application.RequestHelpWithCatastrophe;
 import org.larder.cookingassistance.application.RequestHelpWithIngredient;
+import org.larder.cookingassistance.application.RequestHelpWithMealPlan;
 import org.larder.cookingassistance.application.RequestHelpWithPreparationStep;
 import org.larder.cookingassistance.application.fakes.InMemoryHelpRequestRepository;
 import org.larder.cookingassistance.domain.helprequest.HelpId;
@@ -21,9 +22,11 @@ import org.larder.cookingassistance.domain.helprequest.HelpRequestId;
 import org.larder.cookingassistance.fixtures.HelpRequests;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 
 /** The step 8 use cases on the contract-checked fake, with fixed ids and clock: no database. */
 @TestConfiguration
+@Import(JacksonConfiguration.class)
 class RestTestConfiguration {
 
   @Bean
@@ -48,6 +51,12 @@ class RestTestConfiguration {
   RequestHelpWithCatastrophe requestHelpWithCatastrophe(
       InMemoryHelpRequestRepository helpRequests) {
     return new RequestHelpWithCatastrophe(
+        helpRequests, () -> HelpRequests.HELP_REQUEST_ID.value(), HelpRequests.FRIDAY_18_00);
+  }
+
+  @Bean
+  RequestHelpWithMealPlan requestHelpWithMealPlan(InMemoryHelpRequestRepository helpRequests) {
+    return new RequestHelpWithMealPlan(
         helpRequests, () -> HelpRequests.HELP_REQUEST_ID.value(), HelpRequests.FRIDAY_18_00);
   }
 

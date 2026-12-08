@@ -39,6 +39,7 @@ public final class TestTokens {
   private final String subject;
   private List<String> roles = List.of();
   private boolean withRoles = true;
+  private boolean premium;
   private String scope = "";
   private String issuer = "https://larder.org";
   private String audience = "cooking-assistance";
@@ -70,6 +71,12 @@ public final class TestTokens {
   }
 
   /** A token that carries no roles claim at all. */
+  /** ADR0012: the premium claim (INV-28); false unless set. */
+  public TestTokens premium(boolean premium) {
+    this.premium = premium;
+    return this;
+  }
+
   public TestTokens withoutRoles() {
     this.withRoles = false;
     return this;
@@ -156,7 +163,7 @@ public final class TestTokens {
             .audience(audience)
             .subject(subject)
             .claim("roles", withRoles ? roles : null)
-            .claim("premium", false)
+            .claim("premium", premium)
             .claim("scope", scope)
             .issueTime(Date.from(issuedAt))
             .expirationTime(expiresAt == null ? null : Date.from(expiresAt))

@@ -388,4 +388,50 @@ class InboundWiringIT {
             "https://img.larder.example/burnt-chicken-1.jpg",
             "https://img.larder.example/burnt-chicken-2.jpg");
   }
+
+  // increment 4: B1-S01 (US-CA-01a)
+
+  @DisplayName(
+      "createHelpRequest MENU_PROPOSAL through the full application context -> the request is stored in PostgreSQL with its Occasion at 2026-12-05T19:00+01:00, the Cook's offset kept (JacksonConfiguration found by component scan) -- B1-S01 US-CA-01a INV-27 wiring (added in step 9, user 2026-12-06)")
+  @Test
+  void mealPlanRequestKeepsTheOffsetThroughTheApplication() throws Exception {
+    String premiumLena =
+        TestTokens.forCook(HelpRequests.LENA)
+            .roles("cook")
+            .premium(true)
+            .scope("help:write")
+            .bearer();
+    String body =
+        """
+        {
+          "title": "Menu for my mother-in-law",
+          "type": "MENU_PROPOSAL",
+          "description": "She is vegetarian and loves Italian food",
+          "preferredProvider": ["CHEF"],
+          "chef": "%s",
+          "occasion": {"dateTime": "2027-03-13T19:00:00+01:00", "guests": 4}
+        }
+        """
+            .formatted(HelpRequests.MARCO.value());
+
+    String response =
+        mvc.perform(
+                post("/help-requests")
+                    .header(AUTHORIZATION, premiumLena)
+                    .header("version", "1.0.3")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(body))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    UUID id = UUID.fromString(json.readTree(response).get("helpRequestId").asText());
+
+    assertThat(
+            jdbc.sql("select occasion_utc_offset from help_request where id = :id")
+                .param("id", id)
+                .query(String.class)
+                .single())
+        .isEqualTo("+01:00");
+  }
 }

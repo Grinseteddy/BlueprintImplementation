@@ -19,6 +19,12 @@ public final class NotAuthorized extends RuntimeException {
     return new NotAuthorized("NOT_REQUESTER", command + " is for the requester only");
   }
 
+  /** ADR0013: the API admits only Community members and Chefs as providers. */
+  public static NotAuthorized providerTypeNotAdmitted(String command) {
+    return new NotAuthorized(
+        "NOT_AUTHORIZED", command + ": provider type not admitted through the API");
+  }
+
   /** The API's error code for this refusal (cooking-assistance.openapi.yaml). */
   public String code() {
     return code;

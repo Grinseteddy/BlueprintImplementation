@@ -25,12 +25,14 @@ import org.larder.cookingassistance.application.Page;
 import org.larder.cookingassistance.application.PreviousNote;
 import org.larder.cookingassistance.application.RequestHelpWithCatastrophe;
 import org.larder.cookingassistance.application.RequestHelpWithIngredient;
+import org.larder.cookingassistance.application.RequestHelpWithMealPlan;
 import org.larder.cookingassistance.application.RequestHelpWithPreparationStep;
 import org.larder.cookingassistance.domain.helprequest.CookId;
 import org.larder.cookingassistance.domain.helprequest.HelpProviderType;
 import org.larder.cookingassistance.domain.helprequest.HelpRequestId;
 import org.larder.cookingassistance.domain.helprequest.HowToStepId;
 import org.larder.cookingassistance.domain.helprequest.IngredientId;
+import org.larder.cookingassistance.domain.helprequest.Occasion;
 import org.larder.cookingassistance.domain.helprequest.RecipeId;
 import org.springframework.lang.Nullable;
 
@@ -73,6 +75,28 @@ final class HelpRequestMapper {
         // the spec's optional pictures array: absent means no pictures (INV-19)
         Objects.requireNonNullElse(body.getPictures(), List.<URI>of()),
         preferredProviders(body));
+  }
+
+  static RequestHelpWithMealPlan.Command toMealPlanCommand(Actor actor, HelpRequestCreate body) {
+    return new RequestHelpWithMealPlan.Command(
+        actor,
+        body.getTitle(),
+        body.getDescription(),
+        toOccasion(body.getOccasion()),
+        new CookId(body.getChef()),
+        Optional.ofNullable(body.getReviewOf()));
+  }
+
+  // INV-27: the Occasion as the Cook gives it, the time with the Cook's offset (decided 2026-12-02)
+  private static Occasion toOccasion(
+      org.larder.cookingassistance.adapter.in.rest.generated.model.Occasion occasion) {
+    return new Occasion(
+        occasion.getName(),
+        occasion.getDateTime(),
+        occasion.getGuests(),
+        Objects.requireNonNullElse(occasion.getDietaryNeeds(), List.<String>of()),
+        occasion.getBudget(),
+        occasion.getTastes());
   }
 
   private static Set<HelpProviderType> preferredProviders(HelpRequestCreate body) {

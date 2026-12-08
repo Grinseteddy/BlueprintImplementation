@@ -330,4 +330,21 @@ class RejectHelpOperationTest {
         .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
         .andExpect(content().string(not(containsString("connection refused"))));
   }
+
+  // increment 4: B3-S05 on a meal-plan request (US-CA-01b)
+
+  @DisplayName(
+      "a rejection with nextChef on a meal-plan request -> 501 NOT_IMPLEMENTED, request stays ANSWERED (passing on is planned with INV-30, step 6 F1) -- B3-S05 US-CA-01b op rejectHelp")
+  @Test
+  void nextChefOnAMealPlanIsStillNotImplemented() throws Exception {
+    helpRequests.clear();
+    helpRequests.save(HelpRequests.lenaAsksMarcoTuesdayAndHeAnswers());
+
+    rejectWith(
+            "{\"note\": \"Too much meat for her\", \"nextChef\": \"3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f\"}")
+        .andExpect(status().isNotImplemented())
+        .andExpect(jsonPath("$.code").value("NOT_IMPLEMENTED"));
+
+    assertStillAnswered();
+  }
 }

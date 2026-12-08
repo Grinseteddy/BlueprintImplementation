@@ -24,12 +24,16 @@ import org.larder.cookingassistance.adapter.in.rest.SpecSchemas;
 import org.larder.cookingassistance.adapter.out.persistence.PersistenceTestApplication;
 import org.larder.cookingassistance.adapter.out.persistence.PostgresTestContainer;
 import org.larder.cookingassistance.domain.helprequest.CatastropheMitigation;
+import org.larder.cookingassistance.domain.helprequest.Course;
 import org.larder.cookingassistance.domain.helprequest.HelpId;
 import org.larder.cookingassistance.domain.helprequest.HelpProvider;
 import org.larder.cookingassistance.domain.helprequest.HelpProviderType;
 import org.larder.cookingassistance.domain.helprequest.HelpRequest;
 import org.larder.cookingassistance.domain.helprequest.HelpRequestId;
 import org.larder.cookingassistance.domain.helprequest.HelpRequestRepository;
+import org.larder.cookingassistance.domain.helprequest.Meal;
+import org.larder.cookingassistance.domain.helprequest.MenuProposal;
+import org.larder.cookingassistance.domain.helprequest.RecipeId;
 import org.larder.cookingassistance.domain.helprequest.Substitute;
 import org.larder.cookingassistance.domain.helprequest.SubstituteIngredient;
 import org.larder.cookingassistance.domain.helprequest.Unit;
@@ -648,5 +652,47 @@ class HelpQueryIT {
     SpecSchemas.assertMatches(body, "HelpPage");
     assertThat(new ObjectMapper().readTree(body).get("items").findValuesAsText("helpId"))
         .containsExactly(HelpRequests.HELP_ID.value().toString());
+  }
+
+  // increment 4: B1-S02 (US-CA-01b), moved here from HelpsControllerTest in step 9 (user
+  // 2026-12-07)
+
+  @DisplayName(
+      "getHelpOfHelpRequest of Marco's Menu -> 200 with answer answerType MENU_PROPOSAL, note, servings 4, meal DINNER, course [{step 1, meal {dish Pumpkin soup, recipe}}] -- B1-S02 US-CA-01b R2.E1 op getHelpOfHelpRequest")
+  @Test
+  void marcosMenuIsReadBack() throws Exception {
+    HelpRequest request =
+        HelpRequests.lenaAsksMarcoForAMenu(HelpRequests.MOTHER_IN_LAW_VISITING, Optional.empty());
+    HelpRequests.marcoProposes(
+        request,
+        new MenuProposal(
+            "Prepare the soup the day before",
+            4,
+            Meal.DINNER,
+            null,
+            List.of(
+                new Course(
+                    1,
+                    "Pumpkin soup",
+                    new RecipeId(UUID.fromString("0d6f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a31"))))));
+    helpRequests.save(request);
+
+    String found =
+        help(
+            HelpRequests.HELP_REQUEST_ID.value().toString(),
+            HelpRequests.HELP_ID.value().toString(),
+            200);
+
+    SpecSchemas.assertMatches(found, "Help");
+    JsonNode answer = new ObjectMapper().readTree(found).get("answer");
+    assertThat(answer.get("answerType").asText()).isEqualTo("MENU_PROPOSAL");
+    assertThat(answer.get("note").asText()).isEqualTo("Prepare the soup the day before");
+    assertThat(answer.get("servings").asInt()).isEqualTo(4);
+    assertThat(answer.get("meal").asText()).isEqualTo("DINNER");
+    assertThat(answer.get("course").get(0).get("step").asInt()).isEqualTo(1);
+    assertThat(answer.get("course").get(0).get("meal").get("dish").asText())
+        .isEqualTo("Pumpkin soup");
+    assertThat(answer.get("course").get(0).get("meal").get("recipe").asText())
+        .isEqualTo("0d6f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a31");
   }
 }

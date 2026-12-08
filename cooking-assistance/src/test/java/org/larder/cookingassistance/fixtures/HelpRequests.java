@@ -199,9 +199,9 @@ public final class HelpRequests {
 
   // increment 4: meal plans (B1-S01, B1-S02, US-CA-01a/b)
 
-  /** Chef Marco, picked by name (the spec's example chef id). */
+  /** Chef Marco, picked by name; his own id, not a Community member's (step 9, user 2026-12-07). */
   public static final CookId MARCO =
-      new CookId(UUID.fromString("39a7aed5-2e50-48c8-8aa6-f3afa9f03f74"));
+      new CookId(UUID.fromString("5d1c9e2a-7b3f-4c8d-9e0a-1b2c3d4e5f60"));
 
   /** Thursday 3 December 2026, 19:00 CET. */
   public static final Clock THURSDAY_19_00 =

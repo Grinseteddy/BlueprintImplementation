@@ -45,7 +45,7 @@ public class ProvideHelp {
       }
       // ADR0013: the Grandma Avatar answers through the broker only
       default ->
-          throw new NotAuthorized("Provide Help as " + command.providerType(), Role.COMMUNITY);
+          throw NotAuthorized.providerTypeNotAdmitted("Provide Help as " + command.providerType());
     };
   }
 

@@ -20,11 +20,14 @@ import org.larder.cookingassistance.application.ProvideHelp;
 import org.larder.cookingassistance.application.RejectHelp;
 import org.larder.cookingassistance.domain.helprequest.CatastropheMitigation;
 import org.larder.cookingassistance.domain.helprequest.CookId;
+import org.larder.cookingassistance.domain.helprequest.Course;
 import org.larder.cookingassistance.domain.helprequest.HelpAnswer;
 import org.larder.cookingassistance.domain.helprequest.HelpId;
 import org.larder.cookingassistance.domain.helprequest.HelpRequestId;
 import org.larder.cookingassistance.domain.helprequest.HowToStepId;
 import org.larder.cookingassistance.domain.helprequest.IngredientId;
+import org.larder.cookingassistance.domain.helprequest.Meal;
+import org.larder.cookingassistance.domain.helprequest.MenuProposal;
 import org.larder.cookingassistance.domain.helprequest.PreparationStepExplanation;
 import org.larder.cookingassistance.domain.helprequest.RecipeId;
 import org.larder.cookingassistance.domain.helprequest.Substitute;
@@ -47,10 +50,7 @@ final class HelpMapper {
         toAnswer(body.getAnswer()));
   }
 
-  /**
-   * Preparation Step Explanations, Substitutes and Catastrophe Mitigations are built; the other
-   * kinds come later.
-   */
+  /** Every kind of answer the spec names: explanations, substitutes, mitigations and Menus. */
   private static HelpAnswer toAnswer(Answer answer) {
     return switch (answer) {
       case org.larder.cookingassistance.adapter.in.rest.generated.model.PreparationStepExplanation
@@ -71,6 +71,13 @@ final class HelpMapper {
               Optional.ofNullable(mitigation.getRecipe()).map(RecipeId::new).orElse(null),
               mitigation.getExplanation(),
               pictures(mitigation.getImages()));
+      case org.larder.cookingassistance.adapter.in.rest.generated.model.MenuProposal menu ->
+          new MenuProposal(
+              menu.getNote(),
+              menu.getServings(),
+              Meal.valueOf(menu.getMeal().getValue()),
+              menu.getHowToServe(),
+              menu.getCourse().stream().map(HelpMapper::toCourse).toList());
       default -> throw new NotImplemented("provideHelp with " + answer.getClass().getSimpleName());
     };
   }
@@ -78,6 +85,13 @@ final class HelpMapper {
   /** Images are optional in the spec: no images, no pictures. */
   private static List<URI> pictures(@Nullable List<URI> images) {
     return Objects.requireNonNullElse(images, List.of());
+  }
+
+  // INV-32: each course names its dish and recipe; courses served together share a step
+  private static Course toCourse(
+      org.larder.cookingassistance.adapter.in.rest.generated.model.Course course) {
+    return new Course(
+        course.getStep(), course.getMeal().getDish(), new RecipeId(course.getMeal().getRecipe()));
   }
 
   private static Substitute toSubstitute(
@@ -150,9 +164,7 @@ final class HelpMapper {
       case PreparationStepExplanation explanation -> toContractExplanation(explanation);
       case Substitutes substitutes -> toContractSubstitutes(substitutes);
       case CatastropheMitigation mitigation -> toContractMitigation(mitigation);
-      case org.larder.cookingassistance.domain.helprequest.MenuProposal menu ->
-          throw new UnsupportedOperationException(
-              "a Menu proposal is not answered over REST before step 9 of increment 4");
+      case MenuProposal menu -> toContractMenu(menu);
     };
   }
 
@@ -163,6 +175,27 @@ final class HelpMapper {
             answer.explanation())
         .recipe(answer.recipe() == null ? null : answer.recipe().value())
         .images(OptionalArrays.absentWhenEmpty(answer.images()));
+  }
+
+  private static Answer toContractMenu(MenuProposal answer) {
+    return new org.larder.cookingassistance.adapter.in.rest.generated.model.MenuProposal(
+            org.larder.cookingassistance.adapter.in.rest.generated.model.MenuProposal.AnswerTypeEnum
+                .MENU_PROPOSAL,
+            answer.note(),
+            answer.servings(),
+            org.larder.cookingassistance.adapter.in.rest.generated.model.Meal.fromValue(
+                answer.meal().name()),
+            answer.courses().stream().map(HelpMapper::toContractCourse).toList())
+        .howToServe(answer.howToServe());
+  }
+
+  private static org.larder.cookingassistance.adapter.in.rest.generated.model.Course
+      toContractCourse(Course course) {
+    return new org.larder.cookingassistance.adapter.in.rest.generated.model.Course(
+        course.step(),
+        new org.larder.cookingassistance.adapter.in.rest.generated.model.CourseMeal(
+                course.recipe().value())
+            .dish(course.dish()));
   }
 
   private static Answer toContractExplanation(PreparationStepExplanation answer) {

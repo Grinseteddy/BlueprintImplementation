@@ -705,4 +705,24 @@ class ProvideHelpTest {
             });
     assertNoHelpSaved();
   }
+
+  // increment 4: planned item from step 8, moved here in step 9 (user 2026-12-07)
+
+  @DisplayName(
+      "Jonas states provider type GRANDMA_AVATAR -> NotAuthorized (code NOT_AUTHORIZED) whose message says the provider type is not admitted through the API, not 'needs role COMMUNITY' -- B3-S02 US-CA-03 ADR0013")
+  @Test
+  void grandmaOverTheApiIsRefusedWithItsReason() {
+    assertThatThrownBy(
+            () -> useCase.execute(answerAs(JONAS_AS_COMMUNITY, HelpProviderType.GRANDMA_AVATAR)))
+        .isInstanceOfSatisfying(
+            NotAuthorized.class,
+            refusal -> {
+              assertThat(refusal.code()).isEqualTo("NOT_AUTHORIZED");
+              assertThat(refusal.getMessage())
+                  .contains("GRANDMA_AVATAR")
+                  .contains("not admitted through the API")
+                  .doesNotContain("needs role");
+            });
+    assertNoHelpSaved();
+  }
 }

@@ -27,12 +27,17 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.larder.cookingassistance.application.fakes.InMemoryHelpRequestRepository;
 import org.larder.cookingassistance.domain.helprequest.CatastropheMitigation;
 import org.larder.cookingassistance.domain.helprequest.CookId;
+import org.larder.cookingassistance.domain.helprequest.Course;
+import org.larder.cookingassistance.domain.helprequest.Help;
 import org.larder.cookingassistance.domain.helprequest.HelpAnswer;
 import org.larder.cookingassistance.domain.helprequest.HelpId;
 import org.larder.cookingassistance.domain.helprequest.HelpProviderType;
 import org.larder.cookingassistance.domain.helprequest.HelpRequest;
 import org.larder.cookingassistance.domain.helprequest.HelpRequestStatus;
+import org.larder.cookingassistance.domain.helprequest.Meal;
+import org.larder.cookingassistance.domain.helprequest.MenuProposal;
 import org.larder.cookingassistance.domain.helprequest.PreparationStepExplanation;
+import org.larder.cookingassistance.domain.helprequest.RecipeId;
 import org.larder.cookingassistance.domain.helprequest.Substitute;
 import org.larder.cookingassistance.domain.helprequest.SubstituteIngredient;
 import org.larder.cookingassistance.domain.helprequest.Substitutes;
@@ -46,6 +51,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 
 /**
  * Operations of tag Helps (provideHelp) through the real web layer, real resource-server security
@@ -650,6 +656,58 @@ class HelpsControllerTest {
         .formatted(HelpRequests.TOMATO_SOUP.value(), String.join(", ", substitutes));
   }
 
+  static final String MARCO_AS_CHEF =
+      TestTokens.forCook(HelpRequests.MARCO).roles("chef").scope("help:write").bearer();
+
+  private void lenasMealPlanRequestIsStored() {
+    helpRequests.clear();
+    helpRequests.save(
+        HelpRequests.lenaAsksMarcoForAMenu(HelpRequests.MOTHER_IN_LAW_VISITING, Optional.empty()));
+  }
+
+  /** A Menu of the given courses (JSON fragments), stated as provider type CHEF. */
+  private static String menuOf(String courses) {
+    return """
+        {
+          "answerTitle": "An Italian evening",
+          "helpProviderType": "CHEF",
+          "answer": {
+            "answerType": "MENU_PROPOSAL",
+            "note": "Prepare the soup the day before",
+            "servings": 4,
+            "meal": "DINNER",
+            "course": [%s]
+          }
+        }
+        """
+        .formatted(courses);
+  }
+
+  private static String course(int step, String dish, String recipe) {
+    return "{\"step\": %d, \"meal\": {\"dish\": \"%s\", \"recipe\": \"%s\"}}"
+        .formatted(step, dish, recipe);
+  }
+
+  static final String PUMPKIN_SOUP = "0d6f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a31";
+  static final String RISOTTO = "0d6f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a32";
+  static final String TIRAMISU = "0d6f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a33";
+
+  static final String THREE_COURSES =
+      String.join(
+          ", ",
+          course(1, "Pumpkin soup", PUMPKIN_SOUP),
+          course(2, "Mushroom risotto", RISOTTO),
+          course(3, "Tiramisu", TIRAMISU));
+
+  private ResultActions postAs(String token, String body) throws Exception {
+    return mvc.perform(
+        post("/help-requests/" + REQUEST_ID + "/helps")
+            .header(AUTHORIZATION, token)
+            .header("version", "1.0.3")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body));
+  }
+
   private MvcResult post201(String body) throws Exception {
     return mvc.perform(
             post("/help-requests/" + REQUEST_ID + "/helps")
@@ -746,5 +804,103 @@ class HelpsControllerTest {
 
     expectValidationFailed(
         mitigating("", ", \"images\": [\"" + prefix + "a".repeat(2049 - prefix.length()) + "\"]"));
+  }
+
+  // increment 4: B1-S02 Provide a Menu (US-CA-01b)
+
+  @DisplayName(
+      "Marco (role chef) posts a MenuProposal as CHEF on Lena's meal-plan request (note, 4 servings, DINNER, 3 courses with recipes) -> 201 with the link; the saved Help by CHEF Marco holds the Menu -- B1-S02 US-CA-01b R2.E1 op provideHelp")
+  @Test
+  void marcoPostsAMenu() throws Exception {
+    lenasMealPlanRequestIsStored();
+
+    MvcResult result =
+        postAs(MARCO_AS_CHEF, menuOf(THREE_COURSES)).andExpect(status().isCreated()).andReturn();
+
+    SpecSchemas.assertMatches(result.getResponse().getContentAsString(), "HelpLink");
+    Help saved =
+        helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().helps().getFirst();
+    assertThat(saved.providerType()).isEqualTo(HelpProviderType.CHEF);
+    assertThat(saved.provider()).contains(HelpRequests.MARCO);
+    assertThat(saved.answer())
+        .isEqualTo(
+            new MenuProposal(
+                "Prepare the soup the day before",
+                4,
+                Meal.DINNER,
+                null,
+                List.of(
+                    new Course(1, "Pumpkin soup", new RecipeId(UUID.fromString(PUMPKIN_SOUP))),
+                    new Course(2, "Mushroom risotto", new RecipeId(UUID.fromString(RISOTTO))),
+                    new Course(3, "Tiramisu", new RecipeId(UUID.fromString(TIRAMISU))))));
+  }
+
+  @DisplayName(
+      "Ana (role chef) posts a Menu on the request Lena addressed to Marco -> 403 PROVIDER_NOT_ASKED with rule INV-01, no Help saved -- B1-S02 US-CA-01b INV-29 op provideHelp")
+  @Test
+  void anotherChefIs403() throws Exception {
+    lenasMealPlanRequestIsStored();
+    String anaAsChef =
+        TestTokens.forCook(new CookId(UUID.fromString("39a7aed5-2e50-48c8-8aa6-f3afa9f03f75")))
+            .roles("chef")
+            .scope("help:write")
+            .bearer();
+
+    expectRejection(anaAsChef, menuOf(THREE_COURSES), 403, "PROVIDER_NOT_ASKED", "INV-01");
+    assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().helps()).isEmpty();
+  }
+
+  @DisplayName(
+      "a MenuProposal with course [] -> 400 VALIDATION_FAILED, no Help saved (minItems 1) -- B1-S02 US-CA-01b INV-32 op provideHelp")
+  @Test
+  void aMenuWithoutCourseIs400() throws Exception {
+    lenasMealPlanRequestIsStored();
+
+    postAs(MARCO_AS_CHEF, menuOf(""))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().helps()).isEmpty();
+  }
+
+  @DisplayName(
+      "a MenuProposal with 11 courses -> 400 VALIDATION_FAILED, no Help saved (maxItems 10) -- B1-S02 US-CA-01b INV-32 op provideHelp")
+  @Test
+  void aMenuWithElevenCoursesIs400() throws Exception {
+    lenasMealPlanRequestIsStored();
+    String elevenCourses =
+        String.join(
+            ", ",
+            IntStream.rangeClosed(1, 11)
+                .mapToObj(step -> course(step, "Course " + step, PUMPKIN_SOUP))
+                .toList());
+
+    postAs(MARCO_AS_CHEF, menuOf(elevenCourses))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().helps()).isEmpty();
+  }
+
+  @DisplayName(
+      "a course whose meal has no recipe -> 400 VALIDATION_FAILED, no Help saved (required) -- B1-S02 US-CA-01b INV-32 op provideHelp")
+  @Test
+  void aCourseWithoutRecipeIs400() throws Exception {
+    lenasMealPlanRequestIsStored();
+
+    postAs(MARCO_AS_CHEF, menuOf("{\"step\": 1, \"meal\": {\"dish\": \"Green salad\"}}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().helps()).isEmpty();
+  }
+
+  @DisplayName(
+      "Jonas (role community) states provider type CHEF -> 403 NOT_AUTHORIZED, no Help saved -- B1-S02 US-CA-01b ADR0013 op provideHelp")
+  @Test
+  void chefAnswerWithoutChefRoleIs403() throws Exception {
+    lenasMealPlanRequestIsStored();
+
+    postAs(JONAS_AS_COMMUNITY, menuOf(THREE_COURSES))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("NOT_AUTHORIZED"));
+    assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().helps()).isEmpty();
   }
 }
