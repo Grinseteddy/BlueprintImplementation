@@ -74,7 +74,7 @@ jobs:
       - name: A throw-away test identity (never used by a deployed service, ADR0012)
         run: |
           pip install --quiet pyjwt==2.10.1 cryptography==45.0.7
-          python3 tools/contract/test_identity.py identity > token.txt
+          python3 tools/contract/test_identity.py identity --premium --chef-token chef-token.txt > token.txt
           (cd identity && nohup python3 -m http.server 8090 > /dev/null 2>&1 &)
       - name: Start the service
         run: |
@@ -97,13 +97,13 @@ jobs:
               http://localhost:15672/api/bindings/%2F/e/cooking-assistance/q/load.$key
           done
       - name: QS-03 on an empty database
-        run: $GATLING -Dtoken="$(cat token.txt)"
+        run: $GATLING -Dtoken="$(cat token.txt)" -DchefToken="$(cat chef-token.txt)"
       - name: Three years of help requests (QS-11)
         run: >-
           PGPASSWORD=contract psql -h localhost -U postgres -d larder -v ON_ERROR_STOP=1 -q
           -f tools/load/seed-help-requests.sql
       - name: QS-11 on the seeded database
-        run: $GATLING -Dtoken="$(cat token.txt)"
+        run: $GATLING -Dtoken="$(cat token.txt)" -DchefToken="$(cat chef-token.txt)"
       - name: Gatling reports and service log
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
