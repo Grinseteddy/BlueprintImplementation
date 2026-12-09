@@ -3,6 +3,7 @@ package org.larder.cookingassistance.adapter.in.rest;
 import java.util.List;
 import java.util.Optional;
 import org.larder.cookingassistance.application.AcceptHelp;
+import org.larder.cookingassistance.application.Actor;
 import org.larder.cookingassistance.application.CancelHelpRequest;
 import org.larder.cookingassistance.application.HelpFilter;
 import org.larder.cookingassistance.application.HelpRequestFilter;
@@ -65,28 +66,30 @@ class RestTestConfiguration {
   HelpRequestQueries noHelpRequests() {
     return new HelpRequestQueries() {
       @Override
-      public Optional<HelpRequestView> byId(HelpRequestId id) {
+      public Optional<HelpRequestView> byId(HelpRequestId id, Actor reader) {
         return Optional.empty();
       }
 
       @Override
-      public Optional<Page<HelpView>> helpsOf(HelpRequestId id, int limit, Optional<HelpId> after) {
+      public Optional<Page<HelpView>> helpsOf(
+          HelpRequestId id, int limit, Optional<HelpId> after, Actor reader) {
         return Optional.empty();
       }
 
       @Override
-      public Optional<HelpView> helpOf(HelpRequestId request, HelpId help) {
+      public Optional<HelpView> helpOf(HelpRequestId request, HelpId help, Actor reader) {
         return Optional.empty();
       }
 
       @Override
-      public Page<HelpView> helps(HelpFilter filter, int limit, Optional<HelpId> after) {
+      public Page<HelpView> helps(
+          HelpFilter filter, int limit, Optional<HelpId> after, Actor reader) {
         return new Page<>(List.of(), false);
       }
 
       @Override
       public Page<HelpRequestView> list(
-          HelpRequestFilter filter, int limit, Optional<HelpRequestId> after) {
+          HelpRequestFilter filter, int limit, Optional<HelpRequestId> after, Actor reader) {
         return new Page<>(List.of(), false);
       }
     };

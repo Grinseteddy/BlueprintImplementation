@@ -9,13 +9,16 @@ import java.lang.reflect.Proxy;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.larder.cookingassistance.application.Actor;
 import org.larder.cookingassistance.application.HelpRequestView;
+import org.larder.cookingassistance.application.Role;
 import org.larder.cookingassistance.domain.helprequest.AskedProvider;
 import org.larder.cookingassistance.domain.helprequest.HelpProviderType;
 import org.larder.cookingassistance.domain.helprequest.HelpRequest;
@@ -33,6 +36,9 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 @SpringBootTest(classes = PersistenceTestApplication.class)
 @Import(PostgresTestContainer.class)
 class JdbcHelpRequestQueriesIT {
+
+  // SEC-18: the requester reads her request (reader added in step 11 of increment 4, user)
+  static final Actor LENA_READING = new Actor(HelpRequests.LENA, Set.of(Role.COOK), false);
 
   @Autowired JdbcClient jdbc;
   @Autowired DataSource dataSource;
@@ -65,7 +71,7 @@ class JdbcHelpRequestQueriesIT {
             JdbcClient.create(answeredAfterFirstStatement),
             new DataSourceTransactionManager(answeredAfterFirstStatement));
 
-    HelpRequestView view = queries.byId(HelpRequests.HELP_REQUEST_ID).orElseThrow();
+    HelpRequestView view = queries.byId(HelpRequests.HELP_REQUEST_ID, LENA_READING).orElseThrow();
 
     assertThat(view.status()).isEqualTo(HelpRequestStatus.OPEN);
     assertThat(view.askedProviders())
@@ -164,7 +170,7 @@ class JdbcHelpRequestQueriesIT {
             JdbcClient.create(cancelledAfterTheNotes),
             new DataSourceTransactionManager(cancelledAfterTheNotes));
 
-    HelpRequestView view = queries.byId(HelpRequests.HELP_REQUEST_ID).orElseThrow();
+    HelpRequestView view = queries.byId(HelpRequests.HELP_REQUEST_ID, LENA_READING).orElseThrow();
 
     assertThat(view.status()).isEqualTo(HelpRequestStatus.OPEN);
     assertThat(view.notes()).isEmpty();

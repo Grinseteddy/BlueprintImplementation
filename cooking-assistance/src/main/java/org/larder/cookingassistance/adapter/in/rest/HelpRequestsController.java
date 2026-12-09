@@ -86,7 +86,8 @@ class HelpRequestsController implements HelpRequestsApi {
     HelpRequestId id = new HelpRequestId(helpRequestId);
     return ResponseEntity.ok(
         HelpRequestMapper.toResponse(
-            queries.byId(id).orElseThrow(() -> new HelpRequestNotFound(id)), publicBaseUrl));
+            queries.byId(id, CurrentActor.get()).orElseThrow(() -> new HelpRequestNotFound(id)),
+            publicBaseUrl));
   }
 
   // op: cancelHelpRequest (cooking-assistance.openapi.yaml) · cmd: Cancel help request
@@ -112,7 +113,8 @@ class HelpRequestsController implements HelpRequestsApi {
         queries.list(
             HelpRequestMapper.toFilter(requester, status, type),
             limit,
-            Cursors.after(cursor).map(HelpRequestId::new));
+            Cursors.after(cursor).map(HelpRequestId::new),
+            CurrentActor.get());
     return ResponseEntity.ok(HelpRequestMapper.toPage(page, publicBaseUrl));
   }
 }

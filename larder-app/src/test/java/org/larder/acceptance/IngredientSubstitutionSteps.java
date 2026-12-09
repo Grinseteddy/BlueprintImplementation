@@ -209,10 +209,10 @@ public class IngredientSubstitutionSteps {
     return lenasRequests.getLast();
   }
 
-  /** Jonas from the Community reads a request, as a provider would. */
+  /** Lena reads her request (SEC-18: the requester reads it; reader changed in step 11, inc 4). */
   private JsonNode readRequest(String helpRequestId) {
     ResponseEntity<String> read =
-        driver.get("/help-requests/" + helpRequestId, HelpRequests.JONAS, "cook,community");
+        driver.get("/help-requests/" + helpRequestId, HelpRequests.LENA, "cook");
     assertThat(read.getStatusCode().value()).isEqualTo(200);
     return driver.json(read);
   }

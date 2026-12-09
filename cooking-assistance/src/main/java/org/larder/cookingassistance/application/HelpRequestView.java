@@ -16,6 +16,7 @@ import org.larder.cookingassistance.domain.helprequest.HelpType;
 import org.larder.cookingassistance.domain.helprequest.HowToStepId;
 import org.larder.cookingassistance.domain.helprequest.IngredientId;
 import org.larder.cookingassistance.domain.helprequest.Note;
+import org.larder.cookingassistance.domain.helprequest.Occasion;
 import org.larder.cookingassistance.domain.helprequest.RecipeId;
 
 /** A help request as the read side shows it: plain values and one derived read rule. */
@@ -31,6 +32,9 @@ public record HelpRequestView(
     String ingredientName,
     String substituteRequirements,
     List<URI> pictures,
+    CookId chef,
+    Occasion occasion,
+    Optional<URI> reviewOf,
     List<AskedProvider> askedProviders,
     HelpRequestStatus status,
     List<Note> notes,

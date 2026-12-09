@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -55,6 +56,9 @@ class HelpRequestQueryIT {
 
   static final String JONAS_READING =
       TestTokens.forCook(HelpRequests.JONAS).roles("cook", "community").scope("help:read").bearer();
+
+  static final String LENA_READING =
+      TestTokens.forCook(HelpRequests.LENA).roles("cook").scope("help:read").bearer();
 
   @Autowired MockMvc mvc;
   @Autowired JdbcClient jdbc;
@@ -174,6 +178,33 @@ class HelpRequestQueryIT {
         HelpRequests.FRIDAY_18_00);
   }
 
+  /** Lena asks Grandma only about step 4 (SEC-18: not for Community members). */
+  private static HelpRequest lenasRequestToGrandma(String id) {
+    return HelpRequest.requestHelpWithPreparationStep(
+        new HelpRequestId(UUID.fromString(id)),
+        HelpRequests.LENA,
+        "How do I keep the sauce from splitting?",
+        "Step 4 of my Hollandaise keeps splitting",
+        HelpRequests.HOLLANDAISE,
+        HelpRequests.STEP_4,
+        Set.of(HelpProviderType.GRANDMA_AVATAR),
+        HelpRequests.FRIDAY_18_00);
+  }
+
+  /** Lena asks Marco for a Menu (SEC-18: for Lena and Marco only). */
+  private static HelpRequest lenasMealPlan(String id) {
+    return HelpRequest.requestHelpWithMealPlan(
+        new HelpRequestId(UUID.fromString(id)),
+        HelpRequests.LENA,
+        true,
+        "Menu for my mother-in-law",
+        "She is vegetarian and loves Italian food",
+        HelpRequests.MOTHER_IN_LAW_VISITING,
+        HelpRequests.MARCO,
+        Optional.empty(),
+        HelpRequests.THURSDAY_19_00);
+  }
+
   private static List<String> fieldNames(JsonNode node) {
     List<String> names = new ArrayList<>();
     node.fieldNames().forEachRemaining(names::add);
@@ -237,7 +268,7 @@ class HelpRequestQueryIT {
 
     JsonNode request =
         new ObjectMapper()
-            .readTree(read(HelpRequests.HELP_REQUEST_ID.value().toString(), JONAS_READING, 200));
+            .readTree(read(HelpRequests.HELP_REQUEST_ID.value().toString(), LENA_READING, 200));
 
     assertThat(request.get("status").asText()).isEqualTo("ANSWERED");
     assertThat(request.get("askedProviders").get(0).get("providerType").asText())
@@ -363,7 +394,7 @@ class HelpRequestQueryIT {
     lenas.reject(HelpRequests.HELP_ID, "warm water didn't help", friday2000);
     helpRequests.save(lenas);
 
-    String body = read(HelpRequests.HELP_REQUEST_ID.value().toString(), JONAS_READING, 200);
+    String body = read(HelpRequests.HELP_REQUEST_ID.value().toString(), LENA_READING, 200);
 
     SpecSchemas.assertMatches(body, "HelpRequest");
     JsonNode notes = new ObjectMapper().readTree(body).get("notes");
@@ -478,7 +509,7 @@ class HelpRequestQueryIT {
         Clock.fixed(Instant.parse("2026-12-04T18:00:00Z"), ZoneOffset.UTC));
     helpRequests.save(december);
 
-    String body = read(NOVEMBER_REQUEST_ID.value().toString(), JONAS_READING, 200);
+    String body = read(NOVEMBER_REQUEST_ID.value().toString(), LENA_READING, 200);
 
     SpecSchemas.assertMatches(body, "HelpRequest");
     assertThat(new ObjectMapper().readTree(body).get("previousNotes")).as("previousNotes").isNull();
@@ -495,11 +526,11 @@ class HelpRequestQueryIT {
 
     JsonNode answered =
         new ObjectMapper()
-            .readTree(read(HelpRequests.HELP_REQUEST_ID.value().toString(), JONAS_READING, 200));
+            .readTree(read(HelpRequests.HELP_REQUEST_ID.value().toString(), LENA_READING, 200));
     HelpRequest stored = helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow();
     stored.accept(HelpRequests.HELP_ID, HelpRequests.FRIDAY_18_10);
     helpRequests.save(stored);
-    String closedBody = read(HelpRequests.HELP_REQUEST_ID.value().toString(), JONAS_READING, 200);
+    String closedBody = read(HelpRequests.HELP_REQUEST_ID.value().toString(), LENA_READING, 200);
 
     assertThat(answered.path("helpsLink").asText()).isEqualTo(helps + "/helps");
     assertThat(answered.get("acceptedHelpLink")).as("acceptedHelpLink while ANSWERED").isNull();
@@ -1078,7 +1109,7 @@ class HelpRequestQueryIT {
         HelpRequests.lenaAsksAboutBurntChicken(
             Optional.empty(), List.of(), HelpProviderType.GRANDMA_AVATAR));
 
-    String body = read(HelpRequests.HELP_REQUEST_ID.value().toString(), JONAS_READING, 200);
+    String body = read(HelpRequests.HELP_REQUEST_ID.value().toString(), LENA_READING, 200);
 
     SpecSchemas.assertMatches(body, "HelpRequest");
     JsonNode request = new ObjectMapper().readTree(body);
@@ -1153,7 +1184,7 @@ class HelpRequestQueryIT {
             Optional.of(HelpRequests.ROAST_CHICKEN),
             Clock.fixed(Instant.parse("2026-12-04T17:00:00Z"), ZoneOffset.UTC)));
 
-    String body = read(NEXT_MONTH_REQUEST_ID.value().toString(), JONAS_READING, 200);
+    String body = read(NEXT_MONTH_REQUEST_ID.value().toString(), LENA_READING, 200);
 
     SpecSchemas.assertMatches(body, "HelpRequest");
     JsonNode previous = new ObjectMapper().readTree(body).get("previousNotes");
@@ -1183,7 +1214,7 @@ class HelpRequestQueryIT {
             Optional.empty(),
             Clock.fixed(Instant.parse("2026-12-04T17:00:00Z"), ZoneOffset.UTC)));
 
-    String body = read(NEXT_MONTH_REQUEST_ID.value().toString(), JONAS_READING, 200);
+    String body = read(NEXT_MONTH_REQUEST_ID.value().toString(), LENA_READING, 200);
 
     SpecSchemas.assertMatches(body, "HelpRequest");
     assertThat(new ObjectMapper().readTree(body).get("previousNotes")).as("previousNotes").isNull();
@@ -1208,7 +1239,7 @@ class HelpRequestQueryIT {
             Optional.of(HelpRequests.ROAST_CHICKEN),
             Clock.fixed(Instant.parse("2026-12-04T17:00:00Z"), ZoneOffset.UTC)));
 
-    String body = read(NEXT_MONTH_REQUEST_ID.value().toString(), JONAS_READING, 200);
+    String body = read(NEXT_MONTH_REQUEST_ID.value().toString(), LENA_READING, 200);
 
     SpecSchemas.assertMatches(body, "HelpRequest");
     assertThat(new ObjectMapper().readTree(body).get("previousNotes")).as("previousNotes").isNull();
@@ -1238,9 +1269,183 @@ class HelpRequestQueryIT {
             Optional.of(HelpRequests.ROAST_CHICKEN),
             Clock.fixed(Instant.parse("2026-12-04T17:00:00Z"), ZoneOffset.UTC)));
 
-    String body = read(NEXT_MONTH_REQUEST_ID.value().toString(), JONAS_READING, 200);
+    String body = read(NEXT_MONTH_REQUEST_ID.value().toString(), LENA_READING, 200);
 
     SpecSchemas.assertMatches(body, "HelpRequest");
     assertThat(new ObjectMapper().readTree(body).get("previousNotes")).as("previousNotes").isNull();
+  }
+
+  // increment 4: B1-S01 meal-plan fields, SEC-18 read access (US-CA-01a/b, ADR0013 addition
+  // 2026-11-27)
+
+  @DisplayName(
+      "getHelpRequestById of Lena's meal-plan request, read by Lena -> 200 with chef Marco, occasion {name, dateTime 2026-12-05T19:00:00+01:00, guests 4, dietaryNeeds [vegetarian], budget 60}, askedProviders [{CHEF, provider Marco, deadline}]; valid against HelpRequest -- B1-S01 US-CA-01a INV-27 INV-29 op getHelpRequestById")
+  @Test
+  void aMealPlanRequestIsReadWithChefAndOccasion() throws Exception {
+    helpRequests.save(
+        HelpRequests.lenaAsksMarcoForAMenu(HelpRequests.MOTHER_IN_LAW_VISITING, Optional.empty()));
+
+    String body = read(HelpRequests.HELP_REQUEST_ID.value().toString(), LENA_READING, 200);
+
+    SpecSchemas.assertMatches(body, "HelpRequest");
+    JsonNode request = new ObjectMapper().readTree(body);
+    assertThat(request.path("chef").asText()).isEqualTo(HelpRequests.MARCO.value().toString());
+    JsonNode occasion = request.get("occasion");
+    assertThat(occasion.get("name").asText()).isEqualTo("Mother-in-law visiting");
+    assertThat(occasion.get("dateTime").asText()).isEqualTo("2026-12-05T19:00:00+01:00");
+    assertThat(occasion.get("guests").asInt()).isEqualTo(4);
+    assertThat(occasion.get("dietaryNeeds"))
+        .extracting(JsonNode::asText)
+        .containsExactly("vegetarian");
+    assertThat(occasion.get("budget").decimalValue()).isEqualByComparingTo("60");
+    JsonNode asked = request.get("askedProviders").get(0);
+    assertThat(asked.get("providerType").asText()).isEqualTo("CHEF");
+    assertThat(asked.get("provider").asText()).isEqualTo(HelpRequests.MARCO.value().toString());
+  }
+
+  @DisplayName(
+      "getHelpRequestById of Lena's request to review Grandma's Menu -> reviewOf is the link -- B1-S01 US-CA-01b INV-33 op getHelpRequestById")
+  @Test
+  void theReviewOfLinkIsRead() throws Exception {
+    URI grandmasMenu =
+        URI.create(
+            "https://larder.example/help-requests/01a1db25-0a00-7000-8000-00000000c0de/helps/01a1db25-0a00-7000-8000-00000000c0df");
+    helpRequests.save(
+        HelpRequests.lenaAsksMarcoForAMenu(
+            HelpRequests.MOTHER_IN_LAW_VISITING, Optional.of(grandmasMenu)));
+
+    String body = read(HelpRequests.HELP_REQUEST_ID.value().toString(), LENA_READING, 200);
+
+    assertThat(new ObjectMapper().readTree(body).path("reviewOf").asText())
+        .isEqualTo(grandmasMenu.toString());
+  }
+
+  @DisplayName(
+      "Marco (role chef) reads Lena's meal-plan request addressed to him -> 200 -- B1-S01 US-CA-01a SEC-18 op getHelpRequestById")
+  @Test
+  void theChefAddressedReadsTheRequest() throws Exception {
+    helpRequests.save(
+        HelpRequests.lenaAsksMarcoForAMenu(HelpRequests.MOTHER_IN_LAW_VISITING, Optional.empty()));
+    String marcoReading =
+        TestTokens.forCook(HelpRequests.MARCO).roles("chef").scope("help:read").bearer();
+
+    read(HelpRequests.HELP_REQUEST_ID.value().toString(), marcoReading, 200);
+  }
+
+  @DisplayName(
+      "Ana (role chef) reads Lena's request addressed to Marco -> 404 NOT_FOUND (its existence does not leak) -- B1-S01 US-CA-01a SEC-18 op getHelpRequestById")
+  @Test
+  void anotherChefGets404() throws Exception {
+    helpRequests.save(
+        HelpRequests.lenaAsksMarcoForAMenu(HelpRequests.MOTHER_IN_LAW_VISITING, Optional.empty()));
+    String anaReading =
+        TestTokens.forCook(new CookId(UUID.fromString("39a7aed5-2e50-48c8-8aa6-f3afa9f03f75")))
+            .roles("chef")
+            .scope("help:read")
+            .bearer();
+
+    String body = read(HelpRequests.HELP_REQUEST_ID.value().toString(), anaReading, 404);
+
+    assertThat(new ObjectMapper().readTree(body).path("code").asText()).isEqualTo("NOT_FOUND");
+  }
+
+  @DisplayName(
+      "Marco (role chef only) reads Lena's step-4 request to the Community -> 404 NOT_FOUND -- B3-S01 US-CA-03 SEC-18 op getHelpRequestById")
+  @Test
+  void aChefCannotReadACommunityRequest() throws Exception {
+    helpRequests.save(HelpRequests.lenaAsksAboutStep4(HelpProviderType.COMMUNITY));
+    String marcoReading =
+        TestTokens.forCook(HelpRequests.MARCO).roles("chef").scope("help:read").bearer();
+
+    read(HelpRequests.HELP_REQUEST_ID.value().toString(), marcoReading, 404);
+  }
+
+  @DisplayName(
+      "Jonas (role community) reads Lena's request asked only of Grandma -> 404 NOT_FOUND -- B3-S01 US-CA-03 SEC-18 op getHelpRequestById")
+  @Test
+  void aCommunityMemberCannotReadAGrandmaOnlyRequest() throws Exception {
+    helpRequests.save(HelpRequests.lenaAsksAboutStep4(HelpProviderType.GRANDMA_AVATAR));
+
+    read(HelpRequests.HELP_REQUEST_ID.value().toString(), JONAS_READING, 404);
+  }
+
+  @DisplayName(
+      "Tom (role cook, not the requester) reads Lena's request -> 404 NOT_FOUND -- B3-S01 US-CA-03 SEC-18 op getHelpRequestById")
+  @Test
+  void anotherCookGets404() throws Exception {
+    helpRequests.save(HelpRequests.lenaAsksAboutStep4(HelpProviderType.GRANDMA_AVATAR));
+    String tomReading =
+        TestTokens.forCook(new CookId(UUID.fromString("0e1b9f4a-7c2d-4e8b-9a61-3f5d2c7b8e10")))
+            .roles("cook")
+            .scope("help:read")
+            .bearer();
+
+    read(HelpRequests.HELP_REQUEST_ID.value().toString(), tomReading, 404);
+  }
+
+  @DisplayName(
+      "listHelpRequests as Jonas -> only the requests that ask the Community; Lena's Grandma-only request and her meal plan are left out -- B3-S01 US-CA-03 SEC-18 op listHelpRequests")
+  @Test
+  void communityListSeesOnlyCommunityRequests() throws Exception {
+    helpRequests.save(lenasRequest("01a1b1cd-8a80-7000-8000-00000000000a"));
+    helpRequests.save(lenasRequestToGrandma("01a1b1cd-8a80-7000-8000-00000000000b"));
+    helpRequests.save(lenasMealPlan("01a1b1cd-8a80-7000-8000-00000000000c"));
+
+    assertThat(ids(list("", JONAS_READING, 200)))
+        .containsExactly("01a1b1cd-8a80-7000-8000-00000000000a");
+  }
+
+  @DisplayName(
+      "listHelpRequests as Marco -> only the requests addressed to him -- B1-S01 US-CA-01a SEC-18 op listHelpRequests")
+  @Test
+  void chefListSeesOnlyHisRequests() throws Exception {
+    helpRequests.save(lenasRequest("01a1b1cd-8a80-7000-8000-00000000000a"));
+    helpRequests.save(lenasMealPlan("01a1b1cd-8a80-7000-8000-00000000000c"));
+    String marcoReading =
+        TestTokens.forCook(HelpRequests.MARCO).roles("chef").scope("help:read").bearer();
+
+    assertThat(ids(list("", marcoReading, 200)))
+        .containsExactly("01a1b1cd-8a80-7000-8000-00000000000c");
+  }
+
+  @DisplayName(
+      "listHelpRequests as Lena (role cook only) -> only her own requests, not Mia's -- B3-S01 US-CA-03 SEC-18 op listHelpRequests")
+  @Test
+  void cookListSeesOnlyOwnRequests() throws Exception {
+    helpRequests.save(lenasRequest("01a1b1cd-8a80-7000-8000-00000000000a"));
+    helpRequests.save(
+        HelpRequest.requestHelpWithPreparationStep(
+            new HelpRequestId(UUID.fromString("01a1b1cd-8a80-7000-8000-00000000000b")),
+            HelpRequests.MIA,
+            "Splitting sauce",
+            "It splits",
+            HelpRequests.HOLLANDAISE,
+            HelpRequests.STEP_4,
+            Set.of(HelpProviderType.COMMUNITY),
+            HelpRequests.FRIDAY_18_00));
+
+    assertThat(ids(list("", LENA_READING, 200)))
+        .containsExactly("01a1b1cd-8a80-7000-8000-00000000000a");
+  }
+
+  @DisplayName(
+      "listHelpRequests as Jonas, limit=1, with a Grandma-only request between two Community requests -> page 1 the first, its nextCursor gives the second, no further page -- B3-S01 US-CA-03 SEC-18 op listHelpRequests")
+  @Test
+  void pagingRunsOverReadableRowsOnly() throws Exception {
+    helpRequests.save(lenasRequest("01a1b1cd-8a80-7000-8000-00000000000a"));
+    helpRequests.save(lenasRequestToGrandma("01a1b1cd-8a80-7000-8000-00000000000b"));
+    helpRequests.save(lenasRequest("01a1b1cd-8a80-7000-8000-00000000000c"));
+
+    JsonNode first = new ObjectMapper().readTree(list("?limit=1", JONAS_READING, 200));
+    assertThat(first.get("items").findValuesAsText("helpRequestId"))
+        .containsExactly("01a1b1cd-8a80-7000-8000-00000000000a");
+    JsonNode second =
+        new ObjectMapper()
+            .readTree(
+                list("?limit=1&cursor=" + first.get("nextCursor").asText(), JONAS_READING, 200));
+
+    assertThat(second.get("items").findValuesAsText("helpRequestId"))
+        .containsExactly("01a1b1cd-8a80-7000-8000-00000000000c");
+    assertThat(second.get("nextCursor")).as("nextCursor").isNull();
   }
 }

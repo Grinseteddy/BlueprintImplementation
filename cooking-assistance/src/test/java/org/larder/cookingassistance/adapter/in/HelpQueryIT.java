@@ -71,6 +71,10 @@ class HelpQueryIT {
   static final HelpId JONAS_HELP =
       new HelpId(UUID.fromString("01a1b1df-da00-7000-8000-000000000002"));
 
+  // SEC-18: Jonas reads the requests that ask the Community (reader for H6, step 11 of inc 4)
+  static final String JONAS_READING =
+      TestTokens.forCook(HelpRequests.JONAS).roles("cook", "community").scope("help:read").bearer();
+
   static final Clock FRIDAY_18_20 =
       Clock.fixed(Instant.parse("2026-11-06T17:20:00Z"), ZoneOffset.UTC);
 
@@ -83,11 +87,31 @@ class HelpQueryIT {
   static final HelpId JONAS_HELP_FOR_MIA =
       new HelpId(UUID.fromString("01a1b1df-da00-7000-8000-000000000004"));
 
+  /** Mia asks the Community about step 4; Jonas answers (SEC-18: not readable by Lena). */
+  private static HelpRequest miasRequestJonasAnswered() {
+    HelpRequest mias =
+        HelpRequest.requestHelpWithPreparationStep(
+            MIAS_REQUEST,
+            HelpRequests.MIA,
+            "Splitting sauce",
+            "It splits",
+            HelpRequests.HOLLANDAISE,
+            HelpRequests.STEP_4,
+            Set.of(HelpProviderType.COMMUNITY),
+            HelpRequests.FRIDAY_18_00);
+    HelpRequests.communityMemberExplainsStep4(mias, JONAS_HELP_FOR_MIA, HelpRequests.JONAS);
+    return mias;
+  }
+
   @Autowired HelpRequestRepository helpRequests;
 
   private String helps(String query, int expectedStatus) throws Exception {
+    return helps(query, LENA_READING, expectedStatus);
+  }
+
+  private String helps(String query, String bearer, int expectedStatus) throws Exception {
     return mvc.perform(
-            get("/helps" + query).header(AUTHORIZATION, LENA_READING).header("version", "1.0.8"))
+            get("/helps" + query).header(AUTHORIZATION, bearer).header("version", "1.0.8"))
         .andExpect(status().is(expectedStatus))
         .andReturn()
         .getResponse()
@@ -329,11 +353,15 @@ class HelpQueryIT {
     HelpRequests.communityMemberExplainsStep4(mias, JONAS_HELP_FOR_MIA, HelpRequests.JONAS);
     helpRequests.save(mias);
 
-    String byJonas = helps("?helpProvider=" + HelpRequests.JONAS.value(), 200);
-    String byType = helps("?type=PREPARATION_STEP_EXPLANATION", 200);
+    String byJonas = helps("?helpProvider=" + HelpRequests.JONAS.value(), JONAS_READING, 200);
+    String byType = helps("?type=PREPARATION_STEP_EXPLANATION", JONAS_READING, 200);
     JsonNode first =
         new ObjectMapper()
-            .readTree(helps("?helpProvider=" + HelpRequests.JONAS.value() + "&limit=1", 200));
+            .readTree(
+                helps(
+                    "?helpProvider=" + HelpRequests.JONAS.value() + "&limit=1",
+                    JONAS_READING,
+                    200));
     JsonNode second =
         new ObjectMapper()
             .readTree(
@@ -342,6 +370,7 @@ class HelpQueryIT {
                         + HelpRequests.JONAS.value()
                         + "&limit=1&cursor="
                         + first.path("nextCursor").asText(),
+                    JONAS_READING,
                     200));
 
     SpecSchemas.assertMatches(byJonas, "HelpPage");
@@ -694,5 +723,74 @@ class HelpQueryIT {
         .isEqualTo("Pumpkin soup");
     assertThat(answer.get("course").get(0).get("meal").get("recipe").asText())
         .isEqualTo("0d6f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a31");
+  }
+
+  // increment 4: SEC-18 read access for helps (US-CA-01a/b, ADR0013 addition 2026-11-27)
+
+  @DisplayName(
+      "listHelpsOfHelpRequest of Mia's request, read by Lena -> 404 NOT_FOUND -- B3-S02 US-CA-03 SEC-18 op listHelpsOfHelpRequest")
+  @Test
+  void helpsOfAnUnreadableRequestAre404() throws Exception {
+    helpRequests.save(miasRequestJonasAnswered());
+
+    String body = helpsOf(MIAS_REQUEST.value().toString(), "", 404);
+
+    assertThat(new ObjectMapper().readTree(body).path("code").asText()).isEqualTo("NOT_FOUND");
+  }
+
+  @DisplayName(
+      "getHelpOfHelpRequest of Jonas's Help on Mia's request, read by Lena -> 404 NOT_FOUND -- B3-S02 US-CA-03 SEC-18 op getHelpOfHelpRequest")
+  @Test
+  void aHelpOfAnUnreadableRequestIs404() throws Exception {
+    helpRequests.save(miasRequestJonasAnswered());
+
+    String body = help(MIAS_REQUEST.value().toString(), JONAS_HELP_FOR_MIA.value().toString(), 404);
+
+    assertThat(new ObjectMapper().readTree(body).path("code").asText()).isEqualTo("NOT_FOUND");
+  }
+
+  @DisplayName(
+      "listHelps helpProvider=Jonas, read by Lena -> only Jonas's Help on her own request, not the one on Mia's -- B3-S02 US-CA-03 SEC-18 op listHelps")
+  @Test
+  void listHelpsSeesOnlyReadableRequests() throws Exception {
+    helpRequests.save(grandmaThenJonasAnswer());
+    helpRequests.save(miasRequestJonasAnswered());
+
+    String body = helps("?helpProvider=" + HelpRequests.JONAS.value(), 200);
+
+    assertThat(new ObjectMapper().readTree(body).get("items").findValuesAsText("helpId"))
+        .containsExactly(JONAS_HELP.value().toString());
+  }
+
+  @DisplayName(
+      "Marco reads his own Menu help on Lena's request addressed to him -> 200 (decided 2026-12-08: a Chef's help is seen by the requester and the Chef himself) -- B1-S02 US-CA-01b SEC-18 ADR0013 op getHelpOfHelpRequest")
+  @Test
+  void theChefReadsHisOwnMenu() throws Exception {
+    HelpRequest request =
+        HelpRequests.lenaAsksMarcoForAMenu(HelpRequests.MOTHER_IN_LAW_VISITING, Optional.empty());
+    HelpRequests.marcoProposes(
+        request,
+        new MenuProposal(
+            "Prepare the soup the day before",
+            4,
+            Meal.DINNER,
+            null,
+            List.of(
+                new Course(
+                    1,
+                    "Pumpkin soup",
+                    new RecipeId(UUID.fromString("0d6f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a31"))))));
+    helpRequests.save(request);
+    String marcoReading =
+        TestTokens.forCook(HelpRequests.MARCO).roles("chef").scope("help:read").bearer();
+
+    mvc.perform(
+            get("/help-requests/"
+                    + HelpRequests.HELP_REQUEST_ID.value()
+                    + "/helps/"
+                    + HelpRequests.HELP_ID.value())
+                .header(AUTHORIZATION, marcoReading)
+                .header("version", "1.0.8"))
+        .andExpect(status().isOk());
   }
 }

@@ -73,7 +73,9 @@ class HelpsController implements HelpsApi {
     HelpId help = new HelpId(helpId);
     return ResponseEntity.ok(
         HelpMapper.toResponse(
-            queries.helpOf(request, help).orElseThrow(() -> new HelpNotFound(request, help))));
+            queries
+                .helpOf(request, help, CurrentActor.get())
+                .orElseThrow(() -> new HelpNotFound(request, help))));
   }
 
   // op: listHelps (cooking-assistance.openapi.yaml) · RM: help (aggregate tables, ADR0016 L6)
@@ -85,7 +87,8 @@ class HelpsController implements HelpsApi {
             queries.helps(
                 HelpMapper.toFilter(helpProvider, type),
                 limit,
-                Cursors.after(cursor).map(HelpId::new))));
+                Cursors.after(cursor).map(HelpId::new),
+                CurrentActor.get())));
   }
 
   // op: listHelpsOfHelpRequest (cooking-assistance.openapi.yaml) · RM: help (aggregate tables,
@@ -97,7 +100,7 @@ class HelpsController implements HelpsApi {
     return ResponseEntity.ok(
         HelpMapper.toPage(
             queries
-                .helpsOf(id, limit, Cursors.after(cursor).map(HelpId::new))
+                .helpsOf(id, limit, Cursors.after(cursor).map(HelpId::new), CurrentActor.get())
                 .orElseThrow(() -> new HelpRequestNotFound(id))));
   }
 
