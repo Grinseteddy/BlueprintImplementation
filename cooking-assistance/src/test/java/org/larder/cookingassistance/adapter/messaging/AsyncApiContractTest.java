@@ -65,7 +65,7 @@ class AsyncApiContractTest {
   }
 
   @DisplayName(
-      "every message example of the spec -> its payload and headers match their schemas (the lint checks AsyncAPI 2 examples only) -- B2-S01,B2-S02,B4-S01,B4-S02 US-CA-02,US-CA-03,US-CA-04 (step 4 r22, r26)")
+      "every message example of the spec -> its payload and headers match their schemas (the lint checks AsyncAPI 2 examples only) -- B1-S01,B1-S02,B2-S01,B2-S02,B4-S01,B4-S02 US-CA-01a,US-CA-01b,US-CA-02,US-CA-03,US-CA-04 (step 4 r22, r26, r33)")
   @Test
   void everyMessageExampleMatchesItsSchemas() throws Exception {
     AsyncApiContract contract = new AsyncApiContract();
