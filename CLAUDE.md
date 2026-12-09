@@ -16,7 +16,7 @@
 ## Commands
 - `./mvnw test` fast suite; `./mvnw verify` everything (generation, Spotless, Error Prone, fast
   and slow suites on Testcontainers, Spectral); work offline with `mvn -o`.
-- Intent coverage: `python3 tools/coverage/intent_coverage.py docs/cooking-assistance/coverage/inventory-inc3.yaml .`
+- Intent coverage: `python3 tools/coverage/intent_coverage.py docs/cooking-assistance/coverage/inventory-inc4.yaml .`
 - Spec compatibility (QS-15): `tools/contract/spec-compatibility.sh origin/main`; decided exceptions in
   `tools/contract/oasdiff-err-ignore.txt` (ADR0014), removed with the next spec change.
 - Load (QS-03, QS-11): module `load-tests` under profile `load`, `./mvnw -Pload -pl load-tests gatling:test`
