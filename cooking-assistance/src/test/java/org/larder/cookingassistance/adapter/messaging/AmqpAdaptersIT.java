@@ -49,7 +49,10 @@ import org.springframework.util.backoff.FixedBackOff;
 /** The real AMQP adapters deferred from steps 9 and 10, against RabbitMQ (ADR0003, ADR0015). */
 @SpringBootTest(
     classes = PersistenceTestApplication.class,
-    properties = "cooking-assistance.outbox.poller.enabled=true")
+    properties = {
+      "cooking-assistance.outbox.poller.enabled=true",
+      "spring.rabbitmq.listener.simple.auto-startup=true"
+    })
 @Import({PostgresTestContainer.class, RabbitTestContainer.class, StoryClock.class})
 class AmqpAdaptersIT {
 
