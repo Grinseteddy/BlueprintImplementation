@@ -6,6 +6,7 @@ import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.IntFunction;
@@ -132,15 +133,21 @@ class JdbcHelpRequestQueries implements HelpRequestQueries {
   private static final String READABLE_REQUESTS =
       "(select h.id from help_request h where " + READABLE_BY_READER + ")";
 
+  /** SEC-18: the reader as the parameters of {@link #READABLE_BY_READER}. */
+  private static Map<String, Object> readerParameters(Actor reader) {
+    return Map.of(
+        "reader", reader.id().value(),
+        "community", reader.roles().contains(Role.COMMUNITY),
+        "chef", reader.roles().contains(Role.CHEF));
+  }
+
   private boolean mayRead(HelpRequestId id, Actor reader) {
     return jdbc.sql(
             "select exists (select 1 from help_request h where h.id = :id and "
                 + READABLE_BY_READER
                 + ")")
         .param("id", id.value())
-        .param("reader", reader.id().value())
-        .param("community", reader.roles().contains(Role.COMMUNITY))
-        .param("chef", reader.roles().contains(Role.CHEF))
+        .params(readerParameters(reader))
         .query(Boolean.class)
         .single();
   }
@@ -180,9 +187,7 @@ class JdbcHelpRequestQueries implements HelpRequestQueries {
         .param("status", filter.status().map(Enum::name).orElse(null))
         .param("type", filter.type().map(Enum::name).orElse(null))
         .param("after", after.map(HelpRequestId::value).orElse(null))
-        .param("reader", reader.id().value())
-        .param("community", reader.roles().contains(Role.COMMUNITY))
-        .param("chef", reader.roles().contains(Role.CHEF))
+        .params(readerParameters(reader))
         .param("count", count)
         .query((rs, n) -> new HelpRequestId(rs.getObject("id", UUID.class)))
         .list();
@@ -250,9 +255,7 @@ class JdbcHelpRequestQueries implements HelpRequestQueries {
                 + " and h.help_request_id in "
                 + READABLE_REQUESTS
                 + " order by h.id limit :count")
-        .param("reader", reader.id().value())
-        .param("community", reader.roles().contains(Role.COMMUNITY))
-        .param("chef", reader.roles().contains(Role.CHEF))
+        .params(readerParameters(reader))
         .param("provider", filter.helpProvider().map(CookId::value).orElse(null))
         .param("type", filter.type().map(Enum::name).orElse(null))
         .param("after", after.map(HelpId::value).orElse(null))
@@ -281,13 +284,6 @@ class JdbcHelpRequestQueries implements HelpRequestQueries {
         help.answer(),
         help.isAccepted(),
         Optional.ofNullable(rs.getString("rejection_note")));
-  }
-
-  private boolean exists(HelpRequestId id) {
-    return jdbc.sql("select exists (select 1 from help_request where id = :id)")
-        .param("id", id.value())
-        .query(Boolean.class)
-        .single();
   }
 
   private Optional<HelpRequestView> readById(HelpRequestId id) {
