@@ -1,5 +1,13 @@
 # Cook Assistance API — changelog
 
+## OpenAPI 1.0.21 and AsyncAPI 1.0.17 — 2026-12-09 (step 4 r33, from step 12 of increment 4)
+
+| Change | Why |
+|---|---|
+| OpenAPI: `HelpRequestCreateRequest` gets the example `mealPlan` (premium Lena asks chef Marco for a Menu for her mother-in-law's visit, Occasion Saturday 2026-11-14 19:00, 4 guests, vegetarian); `HelpCreateRequest` gets `menu` (chef Marco: pumpkin soup, mushroom risotto, tiramisu) | the example-based contract check creates and answers what the spec documents; no example carried a meal-plan request or a Menu. The request asks chef Marco, so his answer fits it. Additive |
+| AsyncAPI: `helpRequestCreated` gets `mealPlan` (chef, Occasion, Marco asked by name with his 48 h deadline), `helpProvided` gets `marcoProposesMenu`, `helpRequestCancelled` gets `noTimeLeft` (reason `NO_TIME_LEFT`, INV-35) | the schema check validates every example; none carried a chef, an Occasion, a Menu or a cancellation reason. Additive |
+| `version` header accepts 1.0.21 (OpenAPI) | |
+
 ## OpenAPI 1.0.20 and AsyncAPI 1.0.16 — 2026-11-27 (step 4 r28, readiness gate of increment 4)
 
 | Change | Why |

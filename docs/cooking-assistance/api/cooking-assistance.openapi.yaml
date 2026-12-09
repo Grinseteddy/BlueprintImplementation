@@ -9,7 +9,7 @@ info:
 
     Clients must be tolerant readers: ignore unknown fields and handle unknown enum values
     (status, type and error codes can grow in later minor versions).
-  version: 1.0.20
+  version: 1.0.21
   contact:
     name: Annegret Junker
     email: annegret.junker@larder.org
@@ -500,8 +500,8 @@ components:
       description: Version of the API the client was built against.
       schema:
         type: string
-        default: "1.0.20"
-        enum: ["1.0.0", "1.0.1", "1.0.2", "1.0.3", "1.0.4", "1.0.5", "1.0.6", "1.0.7", "1.0.8", "1.0.9", "1.0.10", "1.0.11", "1.0.12", "1.0.13", "1.0.14", "1.0.15", "1.0.16", "1.0.17", "1.0.18", "1.0.19", "1.0.20"]
+        default: "1.0.21"
+        enum: ["1.0.0", "1.0.1", "1.0.2", "1.0.3", "1.0.4", "1.0.5", "1.0.6", "1.0.7", "1.0.8", "1.0.9", "1.0.10", "1.0.11", "1.0.12", "1.0.13", "1.0.14", "1.0.15", "1.0.16", "1.0.17", "1.0.18", "1.0.19", "1.0.20", "1.0.21"]
 
   schemas:
     HelpType:
@@ -1612,6 +1612,23 @@ components:
                 preferredProvider:
                   - COMMUNITY
                   - GRANDMA_AVATAR
+            mealPlan:
+              summary: Premium Lena asks chef Marco for a Menu for her mother-in-law's visit on Saturday 14 November
+              value:
+                title: Menu for my mother-in-law
+                type: MENU_PROPOSAL
+                description: She is vegetarian and loves Italian food
+                preferredProvider:
+                  - CHEF
+                chef: 39a7aed5-2e50-48c8-8aa6-f3afa9f03f74
+                occasion:
+                  name: Mother-in-law visiting
+                  dateTime: '2026-11-14T19:00:00+01:00'
+                  guests: 4
+                  dietaryNeeds:
+                    - vegetarian
+                  budget: 60
+                  tastes: Italian
 
     CancellationRequest:
       description: Cancellation with an optional note
@@ -1690,6 +1707,30 @@ components:
                   explanation: cut off the burnt part, make a fresh sauce
                   images:
                     - https://img.larder.example/cut-skin.jpg
+            menu:
+              summary: Chef Marco proposes starter, main and dessert for Lena's Occasion
+              value:
+                answerTitle: An Italian evening
+                helpProviderType: CHEF
+                answer:
+                  answerType: MENU_PROPOSAL
+                  note: Prepare the soup the day before
+                  servings: 4
+                  meal: DINNER
+                  howToServe: hold the risotto warm while serving the soup
+                  course:
+                    - step: 1
+                      meal:
+                        dish: Pumpkin soup
+                        recipe: 0d6f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a31
+                    - step: 2
+                      meal:
+                        dish: Mushroom risotto
+                        recipe: 0d6f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a32
+                    - step: 3
+                      meal:
+                        dish: Tiramisu
+                        recipe: 0d6f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a33
 
   securitySchemes:
     oAuth2:
