@@ -1,5 +1,14 @@
 # Cook Assistance API — changelog
 
+## OpenAPI 1.0.22 and AsyncAPI 1.0.18 — 2026-12-10 (step 4 r34, from step 13 of increment 4)
+
+| Change | Why |
+|---|---|
+| `reviewOf` (OpenAPI request and response, AsyncAPI `HelpRequestCreatedPayload`): the description says it is an https link of at most 2048 characters, refused with 422 `INVALID_PICTURE_LINK` like a picture link | INV-33 (step 3 r34, independent review M-2): the service already refused a non-https link; no document said so. Description only, no schema change — not breaking (user, 2026-12-10) |
+| AsyncAPI `HelpRejectedPayload` and its `askedProviders`: when the rejection leaves no time before the Occasion, nobody is asked again and the sides are shown as they were; `HelpRequestCancelled` (NO_TIME_LEFT) follows | INV-35, independent review m-7: the event carried a Chef asked again with a deadline already past (user, 2026-12-10). Description only |
+| OpenAPI `rejectHelp` and AsyncAPI `HelpRejected` (channel, message summary, `helpRequest`) name the INV-35 exception; OpenAPI `HelpRequest.previousNotes`: only notes of earlier requests the reader may read (SEC-18) | reverse check after the rework of the independent review of increment 4 (M-1, m-7, R-1; user, 2026-12-10). Description only |
+| `version` header accepts 1.0.22 (OpenAPI) | |
+
 ## OpenAPI 1.0.21 and AsyncAPI 1.0.17 — 2026-12-09 (step 4 r33, from step 12 of increment 4)
 
 | Change | Why |

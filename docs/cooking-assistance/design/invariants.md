@@ -57,7 +57,7 @@ Kinds: *quantitative* and *cardinality* rules get a property test in step 6.
 
 #### INV-07 — US-CA-03 R6: Notes are kept and shown on future requests for the same step
 - **Slice / command:** B3-S01 (policy/read model) · Request help Preparation step · **kind:** other
-- **Guard / outcome:** notes of earlier requests on the same step are shown — across Help Request instances → read model / query, not an aggregate guard
+- **Guard / outcome:** notes of earlier requests on the same step are shown — across Help Request instances → read model / query, not an aggregate guard. *(step 3 r35, 2026-12-10, from the independent review of increment 4, M-1 and R-1, decided by the user:)* only notes of earlier requests the reader may read are shown (SEC-18, ADR0013 addition); the requester sees all of them
 - **Sources:** map; red card Q1 answered at the readiness gate of increment 1 (2026-11-02): notes are shown for the same step of the same recipe only, as R6.E1 assumes — not for the same technique. *(step 3 r10, 2026-11-08, from the security review SEC-14, decided by the user:)* the 10 most recent notes are shown, oldest first
   - `US-CA-03 R6.E1` **Given/When** Next month Lena asks about step 4 again **Then** note "warm water didn't help" shown
 
@@ -157,7 +157,7 @@ Each asked provider has its own deadline. A provider's side times out alone, and
 
 #### INV-15 — US-CA-02 R5: Rejected substitutes are kept as notes and not proposed again, now or later
 - **Slice / command:** B2-S02 / B3-S05 · Provide Help · **kind:** other
-- **Guard / outcome:** rejected substitutes are kept as notes and are not proposed again in this request (guard) nor later (read model across requests: the notes of the cook's earlier requests about an ingredient of the same name, in any recipe; *step 3 r15*). The same substitute = the same set of ingredient names, whatever the amounts, letter case or outer spaces; *(step 3 r14, 2026-11-09, step 9 of increment 2, decided by the user: a repeat from the Grandma Avatar is acknowledged and ignored, not dead-lettered; REST callers get the refusal)* every substitute of a rejected Help counts as rejected; a mix that contains a rejected ingredient is a new substitute (S3). Later requests show the note and do not refuse the answer (S4) *(step 3 r12, 2026-11-08, test list of increment 2, decided by the user)*
+- **Guard / outcome:** rejected substitutes are kept as notes and are not proposed again in this request (guard) nor later (read model across requests: the notes of the cook's earlier requests about an ingredient of the same name, in any recipe; *step 3 r15*). The same substitute = the same set of ingredient names, whatever the amounts, letter case or outer spaces; *(step 3 r14, 2026-11-09, step 9 of increment 2, decided by the user: a repeat from the Grandma Avatar is acknowledged and ignored, not dead-lettered; REST callers get the refusal)* every substitute of a rejected Help counts as rejected; a mix that contains a rejected ingredient is a new substitute (S3). Later requests show the note and do not refuse the answer (S4) *(step 3 r12, 2026-11-08, test list of increment 2, decided by the user)*. *(step 3 r35, 2026-12-10, from the independent review of increment 4, M-1 and R-1, decided by the user:)* only notes of earlier requests the reader may read are shown (SEC-18, ADR0013 addition); the requester sees all of them
 - **Sources:** map
   - `US-CA-02 R5.E1` **Given/When** Lena rejects mascarpone, too heavy **Then** note "mascarpone – too heavy"
   - `US-CA-02 R5.E2` **Given/When** Request sent again **Then** Community sees note, no mascarpone
@@ -229,7 +229,7 @@ Each asked provider has its own deadline. A provider's side times out alone, and
 
 #### INV-24 — US-CA-04 R7: Notes are kept and shown on future requests
 - **Slice / command:** read model · (notes) · **kind:** other
-- **Guard / outcome:** notes are shown on future catastrophe requests — as INV-07: the notes of the cook's earlier catastrophe requests with the same recipe; without a recipe nothing carries over *(step 3 r21, 2026-11-12, step 6 of increment 3, decided by the user: a catastrophe request has no dish of its own)*
+- **Guard / outcome:** notes are shown on future catastrophe requests — as INV-07: the notes of the cook's earlier catastrophe requests with the same recipe; without a recipe nothing carries over *(step 3 r21, 2026-11-12, step 6 of increment 3, decided by the user: a catastrophe request has no dish of its own)*. *(step 3 r35, 2026-12-10, from the independent review of increment 4, M-1 and R-1, decided by the user:)* only notes of earlier requests the reader may read are shown (SEC-18, ADR0013 addition); the requester sees all of them
 - **Sources:** map
   - `US-CA-04 R7.E1` **Given/When** Next month: burnt roast chicken again, with the recipe "Roast chicken" **Then** note "still tastes smoky" shown *(step 3 r21: the recipe names the dish)*
 
@@ -303,7 +303,7 @@ Each asked provider has its own deadline. A provider's side times out alone, and
 
 #### INV-33 — US-CA-01 R6: A Chef can review any Menu from the Grandma Avatar
 - **Slice / command:** B1-S01 · Request help meal plan · **kind:** other
-- **Guard / outcome:** a Chef can review any Menu from the Grandma Avatar (Grandma's Menu attached); no Grandma Menu → no review option
+- **Guard / outcome:** a Chef can review any Menu from the Grandma Avatar (Grandma's Menu attached); no Grandma Menu → no review option. *(step 3 r34, 2026-12-10, from the independent review of increment 4, M-2, decided by the user:)* the link to Grandma's Menu (`reviewOf`) is an https link of at most 2048 characters, refused like a picture link (INV-38: 422 `INVALID_PICTURE_LINK`)
 - **Sources:** map; board 'Chef can review a dinner plan of Grandma Avartar'
   - `US-CA-01 R6.E1` **Given/When** Grandma proposed "Lasagne and salad"; Lena asks Marco to review **Then** Marco gets it with Grandma's Menu attached
   - `US-CA-01 R6.E2` **Given/When** Lena has no Grandma Menu **Then** review option not offered
@@ -324,7 +324,7 @@ Each asked provider has its own deadline. A provider's side times out alone, and
 
 #### INV-35 — US-CA-01 R8: First request times out after 48 h or 24 h before the Occasion, whichever is earlier; every reset gives 48 h
 - **Slice / command:** B3-S06 / B3-S05 · Time out help request · **kind:** quantitative
-- **Guard / outcome:** first deadline = min(asked + 48 h, Occasion − 24 h); every reset gives 48 h; an answer before the deadline counts; *(step 3 r27, 2026-11-27, readiness gate of increment 4, decided by the user:)* every reset gives 48 h, at most until 24 h before the Occasion; a rejection that leaves no time before that cancels the request and the Cook is told
+- **Guard / outcome:** first deadline = min(asked + 48 h, Occasion − 24 h); every reset gives 48 h; an answer before the deadline counts; *(step 3 r27, 2026-11-27, readiness gate of increment 4, decided by the user:)* every reset gives 48 h, at most until 24 h before the Occasion; a rejection that leaves no time before that cancels the request and the Cook is told. *(step 3 r35, 2026-12-10, from the independent review of increment 4, m-7, decided by the user:)* such a rejection asks nobody again: Help rejected shows the sides as they were, then the request is cancelled (reason NO_TIME_LEFT)
 - **Sources:** map; red card Q2 deferred → increment 4
   - `US-CA-01 R8.E1` **Given/When** Asked Mon 18:00 **Then** deadline Wed 18:00
   - `US-CA-01 R8.E2` **Given/When** Asked Thu 10:00 **Then** deadline Fri 19:00

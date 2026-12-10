@@ -39,6 +39,6 @@ QS-12, QS-13
 ## Addition (step 5 revision from the readiness gate of increment 4, 2026-11-27, decided by the user — SEC-18)
 
 - **A help request is read only by its requester and by the providers it asks**: the Cook who asked; a Community member (role `community`) when the request asks the Community; a Chef only for a request addressed to them. Any other reader gets 404 NOT_FOUND, so a request's existence does not leak.
-- **The lists are filtered the same way**: `listHelpRequests`, `listHelps` and `listHelpsOfHelpRequest` return only what the reader may read; a request's helps follow the request.
+- **The lists are filtered the same way**: `listHelpRequests`, `listHelps` and `listHelpsOfHelpRequest` return only what the reader may read; a request's helps follow the request. *(2026-12-10, independent review of increment 4, M-1, decided by the user:)* the notes of a Cook's earlier requests shown on a request (`previousNotes`, INV-07, INV-15, INV-24) come only from earlier requests the reader may read; the requester sees all of them.
 - **Why:** reads without an actor (SEC-18, deferred since increment 1, widened by increments 2 and 3) let every `help:read` holder, chefs included, read every Cook's requests with their texts, notes and catastrophe pictures — personal data by nature.
 - Built test-first in increment 4 (query side and inbound adapters); the Grandma Avatar reads nothing over REST.
