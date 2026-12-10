@@ -20,7 +20,9 @@
 - Spec compatibility (QS-15): `tools/contract/spec-compatibility.sh origin/main`; decided exceptions in
   `tools/contract/oasdiff-err-ignore.txt` (ADR0014), removed with the next spec change.
 - Load (QS-03, QS-11): module `load-tests` under profile `load`, `./mvnw -Pload -pl load-tests gatling:test`
-  against a running service (see `.github/workflows/load.yml`); never while the slow suite runs.
+  against a running service (see `.github/workflows/load.yml`); never while the slow suite runs. Tokens:
+  `python3 tools/contract/test_identity.py identity --premium --chef-token chef-token.txt > token.txt`, then
+  `-Dtoken="$(cat token.txt)" -DchefToken="$(cat chef-token.txt)"` (without them the meal-plan commands fail).
 - The domain coverage gate (QS-01) is skipped on runs filtered with `-Dtest`.
 
 ## Layout

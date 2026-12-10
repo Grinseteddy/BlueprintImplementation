@@ -24,6 +24,7 @@ import org.larder.cookingassistance.adapter.in.rest.SpecSchemas;
 import org.larder.cookingassistance.adapter.out.persistence.PersistenceTestApplication;
 import org.larder.cookingassistance.adapter.out.persistence.PostgresTestContainer;
 import org.larder.cookingassistance.domain.helprequest.CatastropheMitigation;
+import org.larder.cookingassistance.domain.helprequest.CookId;
 import org.larder.cookingassistance.domain.helprequest.Course;
 import org.larder.cookingassistance.domain.helprequest.HelpId;
 import org.larder.cookingassistance.domain.helprequest.HelpProvider;
@@ -792,5 +793,44 @@ class HelpQueryIT {
                 .header(AUTHORIZATION, marcoReading)
                 .header("version", "1.0.8"))
         .andExpect(status().isOk());
+  }
+
+  @DisplayName(
+      "Ana (role chef) reads Marco's Menu help on Lena's request addressed to Marco -> getHelpOfHelpRequest 404, listHelpsOfHelpRequest 404, listHelps helpProvider=Marco an empty page -- B1-S02 US-CA-01b SEC-18 ADR0013 op getHelpOfHelpRequest,listHelpsOfHelpRequest,listHelps (review m-9)")
+  @Test
+  void anotherChefSeesNoneOfMarcosHelps() throws Exception {
+    HelpRequest request =
+        HelpRequests.lenaAsksMarcoForAMenu(HelpRequests.MOTHER_IN_LAW_VISITING, Optional.empty());
+    HelpRequests.marcoProposes(
+        request,
+        new MenuProposal(
+            "Prepare the soup the day before",
+            4,
+            Meal.DINNER,
+            null,
+            List.of(
+                new Course(
+                    1,
+                    "Pumpkin soup",
+                    new RecipeId(UUID.fromString("0d6f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a31"))))));
+    helpRequests.save(request);
+    String anaReading =
+        TestTokens.forCook(new CookId(UUID.fromString("39a7aed5-2e50-48c8-8aa6-f3afa9f03f75")))
+            .roles("chef")
+            .scope("help:read")
+            .bearer();
+    String helpsOfLenasRequest =
+        "/help-requests/" + HelpRequests.HELP_REQUEST_ID.value() + "/helps";
+
+    mvc.perform(
+            get(helpsOfLenasRequest + "/" + HelpRequests.HELP_ID.value())
+                .header(AUTHORIZATION, anaReading)
+                .header("version", "1.0.8"))
+        .andExpect(status().isNotFound());
+    mvc.perform(
+            get(helpsOfLenasRequest).header(AUTHORIZATION, anaReading).header("version", "1.0.8"))
+        .andExpect(status().isNotFound());
+    String page = helps("?helpProvider=" + HelpRequests.MARCO.value(), anaReading, 200);
+    assertThat(new ObjectMapper().readTree(page).get("items")).isEmpty();
   }
 }

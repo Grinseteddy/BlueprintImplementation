@@ -178,7 +178,7 @@ class AcceptHelpTest {
   // increment 4: B3-S04 on a meal-plan request (US-CA-01b)
 
   @DisplayName(
-      "Lena accepts Marco's Menu -> saved CLOSED, HelpAccepted from Marco saved -- B3-S04 US-CA-01b INV-34 R4.E1")
+      "Lena accepts Marco's Menu -> saved CLOSED, HelpAccepted from Marco saved -- B3-S04 US-CA-01b INV-34 R7.E1")
   @Test
   void lenaAcceptsMarcosMenu() {
     helpRequests.clear();

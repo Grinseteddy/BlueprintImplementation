@@ -327,7 +327,7 @@ class TimeOutDueHelpRequestsTest {
   // increment 4: B3-S06 on a meal-plan request (US-CA-01a)
 
   @DisplayName(
-      "Marco has not answered by Fri 19:00 CET -> at Fri 19:01 the request is timed out and saved, HelpRequestTimedOut with no suggested providers -- B3-S06 US-CA-01a INV-26 INV-30")
+      "Marco has not answered by Fri 19:00 CET -> at Fri 19:01 the request is timed out and saved, HelpRequestTimedOut with no suggested providers (naming another Chef is planned with INV-30) -- B3-S06 US-CA-01c INV-26 INV-35 R8.E3")
   @Test
   void marcosSideTimesOutWithoutSuggestion() {
     helpRequests.clear();
