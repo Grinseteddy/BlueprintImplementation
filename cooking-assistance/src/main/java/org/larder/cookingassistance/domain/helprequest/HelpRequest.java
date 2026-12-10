@@ -367,10 +367,14 @@ public final class HelpRequest {
     return request;
   }
 
-  // INV-33: the Menu to review is linked by an https link, as pictures are (INV-38 reading)
+  // INV-33 (step 3 r34): the Menu to review is an https link of at most 2048 characters, refused
+  // like a picture link
   private static void ensureReviewOfIsSecure(Optional<URI> reviewOf) {
     if (reviewOf.filter(link -> !PictureLinks.isSecure(link)).isPresent()) {
       throw new PictureLinkNotSecure();
+    }
+    if (reviewOf.filter(PictureLinks::isTooLong).isPresent()) {
+      throw new PictureLinkTooLong();
     }
   }
 
@@ -678,14 +682,17 @@ public final class HelpRequest {
     // requests
     notes.add(Note.rejection(note, rejectedAt, helpId));
     replaceHelp(help, help.rejected());
-    askAgain(rejectedAt);
+    // INV-35: a rejection that leaves no time before the Occasion asks nobody again
+    boolean noTimeLeft = noTimeLeftBeforeTheOccasion(rejectedAt);
+    if (!noTimeLeft) {
+      askAgain(rejectedAt);
+    }
     status = HelpRequestStatus.OPEN;
     // evt: Help rejected
     pendingEvents.add(
         new HelpRejected(id, requester, helpId, note, askedProviders, status, rejectedAt));
-    // INV-35: a rejection that leaves no time before the Occasion cancels the request; the
-    // Cook is told
-    if (noTimeLeftBeforeTheOccasion(rejectedAt)) {
+    // INV-35: ... and cancels the request; the Cook is told
+    if (noTimeLeft) {
       recordCancellation(Optional.empty(), CancellationReason.NO_TIME_LEFT, rejectedAt);
     }
   }

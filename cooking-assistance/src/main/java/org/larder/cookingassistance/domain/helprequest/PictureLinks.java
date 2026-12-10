@@ -21,10 +21,14 @@ final class PictureLinks {
     if (!pictures.stream().allMatch(PictureLinks::isSecure)) {
       throw new PictureLinkNotSecure();
     }
-    if (pictures.stream()
-        .anyMatch(picture -> picture.toString().length() > MAX_PICTURE_LINK_LENGTH)) {
+    if (pictures.stream().anyMatch(PictureLinks::isTooLong)) {
       throw new PictureLinkTooLong();
     }
+  }
+
+  // SEC-24: a link is too long beyond 2048 characters
+  static boolean isTooLong(URI link) {
+    return link.toString().length() > MAX_PICTURE_LINK_LENGTH;
   }
 
   // SEC-07: a link is secure when it is an https link

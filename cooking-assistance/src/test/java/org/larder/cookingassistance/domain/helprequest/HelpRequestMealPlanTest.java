@@ -234,7 +234,7 @@ class HelpRequestMealPlanTest {
   }
 
   @DisplayName(
-      "Lena asks Marco and Ana, accepts Marco's Menu -> Marco's request CLOSED, Ana's stays OPEN (two requests) -- B1-S01,B3-S04 US-CA-01a INV-29 R4.E2")
+      "Lena asks Marco and Ana, accepts Marco's Menu -> Marco's request CLOSED, Ana's stays OPEN: a design property, two requests are separate aggregates and accepting one changes nothing on the other (the acceptance scenario shows it end to end) -- B1-S01,B3-S04 US-CA-01a INV-29 R4.E2")
   @Test
   void acceptingOneRequestLeavesTheOtherOpen() {
     HelpRequest toMarco = lenaAsksMarco(MOTHER_IN_LAW_VISITING);
@@ -424,7 +424,7 @@ class HelpRequestMealPlanTest {
   }
 
   @DisplayName(
-      "a reviewOf link that is not https -> rejected with PictureLinkNotSecure (INVALID_PICTURE_LINK, rule INV-38 reading: a link is https, as pictures) -- B1-S01 US-CA-01b INV-33")
+      "a reviewOf link that is not https -> rejected with PictureLinkNotSecure (INVALID_PICTURE_LINK, refused like a picture link) -- B1-S01 US-CA-01b INV-33 (step 3 r34)")
   @Test
   void aReviewOfLinkIsHttps() {
     URI plainHttp =
@@ -444,6 +444,32 @@ class HelpRequestMealPlanTest {
                     Optional.of(plainHttp),
                     THURSDAY_19_00))
         .isInstanceOf(PictureLinkNotSecure.class);
+  }
+
+  @DisplayName(
+      "a reviewOf link of 2049 characters -> rejected with PictureLinkTooLong (INVALID_PICTURE_LINK); one of 2048 is kept -- B1-S01 US-CA-01b INV-33 (step 3 r34)")
+  @Test
+  void aReviewOfLinkIsAtMost2048Characters() {
+    String base = "https://larder.example/menus/";
+    URI atTheBound = URI.create(base + "m".repeat(2048 - base.length()));
+    URI oneTooLong = URI.create(base + "m".repeat(2049 - base.length()));
+
+    assertThat(lenaAsksMarcoToReview(atTheBound).reviewOf()).contains(atTheBound);
+    assertThatThrownBy(() -> lenaAsksMarcoToReview(oneTooLong))
+        .isInstanceOf(PictureLinkTooLong.class);
+  }
+
+  private static HelpRequest lenaAsksMarcoToReview(URI grandmasMenu) {
+    return HelpRequest.requestHelpWithMealPlan(
+        HelpRequests.HELP_REQUEST_ID,
+        HelpRequests.LENA,
+        true,
+        "Please review Grandma's menu",
+        "Lasagne and salad - is it enough for my mother-in-law?",
+        MOTHER_IN_LAW_VISITING,
+        MARCO,
+        Optional.of(grandmasMenu),
+        THURSDAY_19_00);
   }
 
   // US-CA-01b — Answer and decide (B1-S02, B3-S04, B3-S05)
@@ -628,7 +654,7 @@ class HelpRequestMealPlanTest {
   }
 
   @DisplayName(
-      "Lena asks Marco for a creme fraiche substitute -> nothing goes to Marco: an ingredient request naming CHEF is rejected with ChefNotAllowed (rule INV-10) -- B2-S01 US-CA-01b INV-32 R2.E3")
+      "Lena asks Marco for a creme fraiche substitute -> nothing goes to Marco: an ingredient request naming CHEF is rejected with ChefNotAllowed (rule INV-01) -- B2-S01 US-CA-01b INV-01 INV-32 R2.E3")
   @Test
   void chefsNeverHandleSubstitutions() {
     assertThatThrownBy(
@@ -742,6 +768,106 @@ class HelpRequestMealPlanTest {
                     .isEqualTo(friday18_00));
   }
 
+  @DisplayName(
+      "Lena rejects Marco's Menu Wed 18:00 (Occasion Sat 19:00) -> Marco answers again at Fri 18:00 -> ANSWERED with his second Menu; at Fri 18:00:01 -> AnswerTooLate -- B3-S05,B1-S02 US-CA-01b INV-34 INV-35 R7.E3 (review m-3)")
+  @Test
+  void marcoMayAnswerAgainUntilFriday18_00() {
+    HelpRequest inTime = marcosMenuRejectedOnWednesday18_00();
+    HelpRequest tooLate = marcosMenuRejectedOnWednesday18_00();
+    HelpId secondMenu = new HelpId(UUID.fromString("01a1db25-0a00-7000-8000-00000000c0e1"));
+    MenuProposal lighter =
+        new MenuProposal("No meat this time", 4, Meal.DINNER, null, STARTER_MAIN_DESSERT);
+
+    inTime.provideHelp(
+        secondMenu,
+        HelpProvider.chef(MARCO),
+        "A lighter Italian evening",
+        lighter,
+        Clock.fixed(Instant.parse("2026-12-04T17:00:00Z"), ZoneOffset.UTC));
+
+    assertThat(inTime.status()).isEqualTo(HelpRequestStatus.ANSWERED);
+    assertThat(inTime.helps()).extracting(Help::id).contains(secondMenu);
+    assertThatThrownBy(
+            () ->
+                tooLate.provideHelp(
+                    secondMenu,
+                    HelpProvider.chef(MARCO),
+                    "A lighter Italian evening",
+                    lighter,
+                    Clock.fixed(Instant.parse("2026-12-04T17:00:01Z"), ZoneOffset.UTC)))
+        .isInstanceOf(AnswerTooLate.class);
+  }
+
+  /** Lena asks Marco Tue 10:00, he answers at once, she rejects his Menu Wed 18:00. */
+  private static HelpRequest marcosMenuRejectedOnWednesday18_00() {
+    HelpRequest request =
+        HelpRequest.requestHelpWithMealPlan(
+            HelpRequests.HELP_REQUEST_ID,
+            HelpRequests.LENA,
+            true,
+            "Menu for my mother-in-law",
+            "She is vegetarian and loves Italian food",
+            MOTHER_IN_LAW_VISITING,
+            MARCO,
+            Optional.empty(),
+            TUESDAY_10_00);
+    request.provideHelp(
+        HelpRequests.HELP_ID,
+        HelpProvider.chef(MARCO),
+        "An Italian evening",
+        new MenuProposal(
+            "Prepare the soup the day before", 4, Meal.DINNER, null, STARTER_MAIN_DESSERT),
+        TUESDAY_10_00);
+    request.reject(HelpRequests.HELP_ID, "Too much meat for her", WEDNESDAY_18_00);
+    return request;
+  }
+
+  @DisplayName(
+      "Occasion Sat 19:00: Lena rejects exactly at Fri 19:00 (24 h before) -> CANCELLED with NO_TIME_LEFT; at Fri 18:59:59 -> OPEN, Marco's new deadline Fri 19:00 -- B3-S05 US-CA-01b,US-CA-01c INV-35 R7.E6 R8.E7 boundary (review m-5)")
+  @Test
+  void theNoTimeLeftBoundaryIsTwentyFourHoursBeforeTheOccasion() {
+    Instant friday19_00 = Instant.parse("2026-12-04T18:00:00Z");
+    HelpRequest atTheBound = marcosMenuAnsweredOnTuesday10_00();
+    HelpRequest aSecondBefore = marcosMenuAnsweredOnTuesday10_00();
+
+    atTheBound.reject(
+        HelpRequests.HELP_ID, "Too much meat for her", Clock.fixed(friday19_00, ZoneOffset.UTC));
+    aSecondBefore.reject(
+        HelpRequests.HELP_ID,
+        "Too much meat for her",
+        Clock.fixed(friday19_00.minusSeconds(1), ZoneOffset.UTC));
+
+    assertThat(atTheBound.status()).isEqualTo(HelpRequestStatus.CANCELLED);
+    assertThat(aSecondBefore.status()).isEqualTo(HelpRequestStatus.OPEN);
+    assertThat(aSecondBefore.askedProviders())
+        .singleElement()
+        .extracting(AskedProvider::deadline)
+        .isEqualTo(friday19_00);
+  }
+
+  /** Lena asks Marco Tue 10:00 and he answers at once. */
+  private static HelpRequest marcosMenuAnsweredOnTuesday10_00() {
+    HelpRequest request =
+        HelpRequest.requestHelpWithMealPlan(
+            HelpRequests.HELP_REQUEST_ID,
+            HelpRequests.LENA,
+            true,
+            "Menu for my mother-in-law",
+            "She is vegetarian and loves Italian food",
+            MOTHER_IN_LAW_VISITING,
+            MARCO,
+            Optional.empty(),
+            TUESDAY_10_00);
+    request.provideHelp(
+        HelpRequests.HELP_ID,
+        HelpProvider.chef(MARCO),
+        "An Italian evening",
+        new MenuProposal(
+            "Prepare the soup the day before", 4, Meal.DINNER, null, STARTER_MAIN_DESSERT),
+        TUESDAY_10_00);
+    return request;
+  }
+
   /** Tuesday 1 December 2026, 10:00 in Berlin (CET). */
   static final Clock TUESDAY_10_00 =
       Clock.fixed(Instant.parse("2026-12-01T09:00:00Z"), ZoneOffset.UTC);
@@ -787,6 +913,42 @@ class HelpRequestMealPlanTest {
               assertThat(cancelled.reason()).isEqualTo(CancellationReason.NO_TIME_LEFT);
               assertThat(cancelled.helpRequestStatus()).isEqualTo(HelpRequestStatus.CANCELLED);
             });
+  }
+
+  @DisplayName(
+      "Lena rejects Fri 21:00, Occasion Sat 19:00 -> nobody is asked again: Marco's side stays as it was (ANSWERED, his old deadline) in the request and in HelpRejected, no deadline already past -- B3-S05 US-CA-01b INV-35 R7.E6 (review m-7)")
+  @Test
+  void aRejectionWithNoTimeLeftAsksNobodyAgain() {
+    HelpRequest request =
+        HelpRequest.requestHelpWithMealPlan(
+            HelpRequests.HELP_REQUEST_ID,
+            HelpRequests.LENA,
+            true,
+            "Menu for my mother-in-law",
+            "She is vegetarian and loves Italian food",
+            MOTHER_IN_LAW_VISITING,
+            MARCO,
+            Optional.empty(),
+            TUESDAY_10_00);
+    request.provideHelp(
+        HelpRequests.HELP_ID,
+        HelpProvider.chef(MARCO),
+        "An Italian evening",
+        new MenuProposal(
+            "Prepare the soup the day before", 4, Meal.DINNER, null, STARTER_MAIN_DESSERT),
+        TUESDAY_10_00);
+    request.pullEvents();
+    List<AskedProvider> answered = request.askedProviders();
+    Clock friday21_00 = Clock.fixed(Instant.parse("2026-12-04T20:00:00Z"), ZoneOffset.UTC);
+
+    request.reject(HelpRequests.HELP_ID, "Too much meat for her", friday21_00);
+
+    assertThat(answered).extracting(AskedProvider::state).containsExactly(ProviderState.ANSWERED);
+    assertThat(request.askedProviders()).isEqualTo(answered);
+    assertThat(request.pullEvents().get(0))
+        .isInstanceOfSatisfying(
+            HelpRejected.class,
+            rejected -> assertThat(rejected.askedProviders()).isEqualTo(answered));
   }
 
   @DisplayName(
