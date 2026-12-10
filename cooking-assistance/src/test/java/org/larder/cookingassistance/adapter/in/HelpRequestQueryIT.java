@@ -417,7 +417,7 @@ class HelpRequestQueryIT {
     helpRequests.save(earlier);
     helpRequests.save(lenaAsksAboutStep4AgainNextMonth());
 
-    String body = read(NEXT_MONTH_REQUEST_ID.value().toString(), JONAS_READING, 200);
+    String body = read(NEXT_MONTH_REQUEST_ID.value().toString(), LENA_READING, 200);
 
     SpecSchemas.assertMatches(body, "HelpRequest");
     JsonNode previous = new ObjectMapper().readTree(body).get("previousNotes");
@@ -843,7 +843,7 @@ class HelpRequestQueryIT {
     helpRequests.save(earlier);
     helpRequests.save(lenaAsksAboutMushroomSauceNextWeek("creme fraiche"));
 
-    String body = read(MUSHROOM_SAUCE_REQUEST_ID.value().toString(), JONAS_READING, 200);
+    String body = read(MUSHROOM_SAUCE_REQUEST_ID.value().toString(), LENA_READING, 200);
 
     SpecSchemas.assertMatches(body, "HelpRequest");
     JsonNode previous = new ObjectMapper().readTree(body).get("previousNotes");
@@ -1367,6 +1367,24 @@ class HelpRequestQueryIT {
     helpRequests.save(HelpRequests.lenaAsksAboutStep4(HelpProviderType.GRANDMA_AVATAR));
 
     read(HelpRequests.HELP_REQUEST_ID.value().toString(), JONAS_READING, 404);
+  }
+
+  @DisplayName(
+      "M-1a Lena's earlier step-4 request asked only Grandma and carries a rejection note; Jonas (role community) reads her new step-4 request to the Community -> 200 without previousNotes: a note is shown only from a request its reader may read -- B3-S05 US-CA-03 INV-07 SEC-18 op getHelpRequestById")
+  @Test
+  void previousNotesLeaveOutRequestsTheReaderMayNotRead() throws Exception {
+    HelpRequest earlier = lenaAsksAboutStep4InNovember();
+    HelpRequests.grandmaExplainsStep4(earlier);
+    earlier.reject(
+        HelpRequests.HELP_ID,
+        "warm water didn't help",
+        Clock.fixed(Instant.parse("2026-11-06T19:00:00Z"), ZoneOffset.UTC));
+    helpRequests.save(earlier);
+    helpRequests.save(lenaAsksAboutStep4AgainNextMonth());
+
+    String body = read(NEXT_MONTH_REQUEST_ID.value().toString(), JONAS_READING, 200);
+
+    assertThat(new ObjectMapper().readTree(body).get("previousNotes")).as("previousNotes").isNull();
   }
 
   @DisplayName(

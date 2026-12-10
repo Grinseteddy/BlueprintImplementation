@@ -113,7 +113,8 @@ class JdbcHelpRequestQueries implements HelpRequestQueries {
   @Override
   public Optional<HelpRequestView> byId(HelpRequestId id, Actor reader) {
     return snapshot.execute(
-        transaction -> mayRead(id, reader) ? readById(id) : Optional.<HelpRequestView>empty());
+        transaction ->
+            mayRead(id, reader) ? readById(id, reader) : Optional.<HelpRequestView>empty());
   }
 
   /**
@@ -160,7 +161,8 @@ class JdbcHelpRequestQueries implements HelpRequestQueries {
           Page<HelpRequestId> ids =
               keysetPage(limit, count -> idsAfter(filter, after, reader, count));
           return new Page<>(
-              ids.items().stream().map(id -> readById(id).orElseThrow()).toList(), ids.hasMore());
+              ids.items().stream().map(id -> readById(id, reader).orElseThrow()).toList(),
+              ids.hasMore());
         });
   }
 
@@ -286,10 +288,10 @@ class JdbcHelpRequestQueries implements HelpRequestQueries {
         Optional.ofNullable(rs.getString("rejection_note")));
   }
 
-  private Optional<HelpRequestView> readById(HelpRequestId id) {
+  private Optional<HelpRequestView> readById(HelpRequestId id, Actor reader) {
     List<AskedProvider> asked = askedProviders(id);
     List<Note> notes = notes(id);
-    List<PreviousNote> previousNotes = previousNotes(id);
+    List<PreviousNote> previousNotes = previousNotes(id, reader);
     Optional<HelpId> acceptedHelp = acceptedHelp(id);
     return jdbc.sql(
             "select requester, title, type, description, recipe, how_to_step, ingredient,"
@@ -383,16 +385,22 @@ class JdbcHelpRequestQueries implements HelpRequestQueries {
         .optional();
   }
 
-  /** SEC-14: of the notes of earlier requests only the most recent are shown, oldest first. */
-  private List<PreviousNote> previousNotes(HelpRequestId id) {
+  /**
+   * SEC-14: of the notes of earlier requests only the most recent are shown, oldest first; SEC-18:
+   * only from earlier requests the reader may read.
+   */
+  private List<PreviousNote> previousNotes(HelpRequestId id, Actor reader) {
     return jdbc.sql(
             "select * from ("
                 + NOTES_OF_EARLIER_REQUESTS_ABOUT_THE_SAME_STEP_INGREDIENT_OR_RECIPE
+                + " and earlier.id in "
+                + READABLE_REQUESTS
                 + " order by n.help_request_id desc, n.position desc"
                 + " limit :shown"
                 + ") recent order by help_request_id, position")
         .param("id", id.value())
         .param("shown", PREVIOUS_NOTES_SHOWN)
+        .params(readerParameters(reader))
         .query(
             (rs, n) ->
                 new PreviousNote(
