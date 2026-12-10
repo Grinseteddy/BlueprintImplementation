@@ -131,7 +131,7 @@ public final class HelpRequest {
     ensurePremium(premium);
     ensureChefPicked(chef);
     ensureOccasionFarEnough(occasion, clock.instant());
-    ensureReviewOfIsSecure(reviewOf);
+    ensureReviewOfLinkedLikeAPicture(reviewOf);
     return opened(
         id,
         requester,
@@ -369,13 +369,8 @@ public final class HelpRequest {
 
   // INV-33 (step 3 r34): the Menu to review is an https link of at most 2048 characters, refused
   // like a picture link
-  private static void ensureReviewOfIsSecure(Optional<URI> reviewOf) {
-    if (reviewOf.filter(link -> !PictureLinks.isSecure(link)).isPresent()) {
-      throw new PictureLinkNotSecure();
-    }
-    if (reviewOf.filter(PictureLinks::isTooLong).isPresent()) {
-      throw new PictureLinkTooLong();
-    }
+  private static void ensureReviewOfLinkedLikeAPicture(Optional<URI> reviewOf) {
+    PictureLinks.ensureSecureAndShortEnough(reviewOf.stream().toList());
   }
 
   // INV-31: a new meal-plan request needs at least 48 h before the Occasion (US-CA-01 R9)

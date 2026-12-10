@@ -3,7 +3,7 @@ package org.larder.cookingassistance.domain.helprequest;
 import java.net.URI;
 import java.util.List;
 
-/** Which picture links a request or an answer may carry (INV-38) and when a link is secure. */
+/** Which picture links a request or an answer may carry (INV-38) and what any such link must be. */
 final class PictureLinks {
 
   // INV-38: a request or an answer carries at most 10 pictures (glossary Picture 0..10)
@@ -18,21 +18,26 @@ final class PictureLinks {
     if (pictures.size() > MAX_PICTURES) {
       throw new TooManyPictures();
     }
-    if (!pictures.stream().allMatch(PictureLinks::isSecure)) {
+    ensureSecureAndShortEnough(pictures);
+  }
+
+  // SEC-07, SEC-24: every link is an https link of at most 2048 characters (also INV-33)
+  static void ensureSecureAndShortEnough(List<URI> links) {
+    if (!links.stream().allMatch(PictureLinks::isSecure)) {
       throw new PictureLinkNotSecure();
     }
-    if (pictures.stream().anyMatch(PictureLinks::isTooLong)) {
+    if (links.stream().anyMatch(PictureLinks::isTooLong)) {
       throw new PictureLinkTooLong();
     }
   }
 
   // SEC-24: a link is too long beyond 2048 characters
-  static boolean isTooLong(URI link) {
+  private static boolean isTooLong(URI link) {
     return link.toString().length() > MAX_PICTURE_LINK_LENGTH;
   }
 
   // SEC-07: a link is secure when it is an https link
-  static boolean isSecure(URI link) {
+  private static boolean isSecure(URI link) {
     return "https".equalsIgnoreCase(link.getScheme());
   }
 }
