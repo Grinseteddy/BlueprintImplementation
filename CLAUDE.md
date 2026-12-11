@@ -3,7 +3,7 @@
 ## How this repository is built
 - Implemented with the `blueprint-service-implementation` pipeline, one increment at a time
   (increment 0 = walking skeleton US-CA-03; increment 1 = Board: Help with a preparation step;
-  increment 2 = Board: Help with ingredient substitution; increment 3 = Board: Help with a catastrophe; next: increment 4 — Board: Help with a meal plan). The ledger is `docs/cooking-assistance/implementation-log.md`, with the journals in
+  increment 2 = Board: Help with ingredient substitution; increment 3 = Board: Help with a catastrophe; increment 4 = Board: Help with a meal plan, the last board; next: step 15 — Traceability check). The ledger is `docs/cooking-assistance/implementation-log.md`, with the journals in
   `docs/cooking-assistance/ledger/`; the planned list is in the ledger.
 - Method: EXACT Coding (Predictive TDD), vendored in `.claude/skills/` at 88fb3f9, autonomy
   **full-hitl**: stop after the test list, after each Red, after each refactor (keep or undo)

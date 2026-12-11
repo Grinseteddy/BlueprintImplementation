@@ -21,7 +21,7 @@ build installs its own pinned Node.js for the generators and Spectral.
 | `python3 tools/coverage/intent_coverage.py docs/cooking-assistance/coverage/inventory-inc3.yaml .` | intent coverage after `verify`; exits 1 on a gap |
 | `./mvnw -Psecurity -DskipTests verify` | SpotBugs with FindSecBugs (the security CI job, ADR0019) |
 | `tools/contract/spec-compatibility.sh origin/main` | QS-15: a breaking change in either spec fails (oasdiff 1.34.1 on `PATH` or `OASDIFF=<binary>`, Node 24 for `@asyncapi/cli`, PyYAML); decided exceptions in `tools/contract/oasdiff-err-ignore.txt` (ADR0014) |
-| `./mvnw -Pload -pl load-tests gatling:test -DbaseUrl=… -Dtoken=… -DbrokerUser=… -DbrokerPassword=…` | QS-03 and QS-11: Gatling against a running service; for QS-11 seed the database first with `tools/load/seed-help-requests.sql` (see [`load.yml`](.github/workflows/load.yml)) |
+| `./mvnw -Pload -pl load-tests gatling:test -DbaseUrl=… -Dtoken=… -DchefToken=… -DbrokerUser=… -DbrokerPassword=…` | QS-03 and QS-11: Gatling against a running service; the tokens from `python3 tools/contract/test_identity.py identity --premium --chef-token chef-token.txt > token.txt` (a premium cook's token and a chef's: without them the meal-plan commands fail); for QS-11 seed the database first with `tools/load/seed-help-requests.sql` (see [`load.yml`](.github/workflows/load.yml)) |
 
 CI: [`verify.yml`](.github/workflows/verify.yml) on every push and pull request (with the
 intent-coverage gate); [`security.yml`](.github/workflows/security.yml) weekly and on pull requests
