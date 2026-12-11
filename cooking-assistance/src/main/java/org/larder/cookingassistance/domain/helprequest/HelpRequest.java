@@ -1,5 +1,6 @@
 package org.larder.cookingassistance.domain.helprequest;
 
+import java.math.BigDecimal;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
@@ -20,6 +21,9 @@ public final class HelpRequest {
 
   // INV-31: a meal-plan request is made at least 48 h before the Occasion
   private static final Duration MIN_TIME_BEFORE_THE_OCCASION = Duration.ofHours(48);
+
+  // INV-27 (step 3 r36): the highest budget a Cook may give, in euro
+  private static final BigDecimal MAX_BUDGET = new BigDecimal("100000");
 
   private final HelpRequestId id;
   private final CookId requester;
@@ -131,6 +135,7 @@ public final class HelpRequest {
     ensurePremium(premium);
     ensureChefPicked(chef);
     ensureOccasionFarEnough(occasion, clock.instant());
+    ensureBudgetWithinBounds(occasion.budget());
     ensureReviewOfLinkedLikeAPicture(reviewOf);
     return opened(
         id,
@@ -371,6 +376,16 @@ public final class HelpRequest {
   // like a picture link
   private static void ensureReviewOfLinkedLikeAPicture(Optional<URI> reviewOf) {
     PictureLinks.ensureSecureAndShortEnough(reviewOf.stream().toList());
+  }
+
+  // INV-27 (step 3 r36, SEC-25): a budget, when given, is 0 to 100,000 euro with at most 2 decimals
+  private static void ensureBudgetWithinBounds(BigDecimal budget) {
+    if (budget != null
+        && (budget.signum() < 0
+            || budget.compareTo(MAX_BUDGET) > 0
+            || budget.stripTrailingZeros().scale() > 2)) {
+      throw new BudgetOutOfBounds();
+    }
   }
 
   // INV-31: a new meal-plan request needs at least 48 h before the Occasion (US-CA-01 R9)

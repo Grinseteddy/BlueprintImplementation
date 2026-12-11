@@ -21,6 +21,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.larder.cookingassistance.adapter.messaging.AsyncApiContract;
 import org.larder.cookingassistance.domain.helprequest.Course;
 import org.larder.cookingassistance.domain.helprequest.HelpProviderType;
 import org.larder.cookingassistance.domain.helprequest.HelpRequest;
@@ -583,6 +584,28 @@ class OutboxEventMapperTest {
         .isEqualTo("2026-12-05T19:00:00+01:00");
     assertThat(payload.get("occurredAt").asText()).endsWith("Z");
     assertThat(payload.get("askedProviders").get(0).get("deadline").asText()).endsWith("Z");
+  }
+
+  @DisplayName(
+      "a budget at the bound, 99,999.99 EUR -> HelpRequestCreated carries it as the JSON number 99999.99 (no Infinity, no string), and the payload matches the AsyncAPI schema -- B1-S01 US-CA-01a INV-27 (step 3 r36) ADR0015 OWASP-A08 SEC-25 AsyncAPI HelpRequestCreated")
+  @Test
+  void aBudgetAtTheBoundIsPublishedAsTheSameNumber() throws Exception {
+    Occasion atTheBound =
+        new Occasion(
+            "Mother-in-law visiting",
+            OffsetDateTime.parse("2026-12-05T19:00:00+01:00"),
+            4,
+            List.of("vegetarian"),
+            new BigDecimal("99999.99"),
+            null);
+    HelpRequest request = HelpRequests.lenaAsksMarcoForAMenu(atTheBound, Optional.empty());
+
+    JsonNode payload = payloadOf(request.pullEvents().getFirst());
+
+    JsonNode budget = payload.get("occasion").get("budget");
+    assertThat(budget.isNumber()).as("budget is a JSON number").isTrue();
+    assertThat(budget.decimalValue()).isEqualByComparingTo("99999.99");
+    assertThat(new AsyncApiContract().violations("HelpRequestCreatedPayload", payload)).isEmpty();
   }
 
   @DisplayName(

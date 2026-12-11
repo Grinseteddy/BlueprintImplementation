@@ -109,6 +109,33 @@ class HelpRequestMealPlanTest {
   }
 
   @DisplayName(
+      "a budget of 0 EUR, 60.12 EUR, 100,000.00 EUR and no budget are kept; 100,000.01 EUR, 1e400 EUR, 60.125 EUR (finer than a cent) and -0.01 EUR -> rejected with BudgetOutOfBounds -- B1-S01 US-CA-01a INV-27 (step 3 r36) OWASP-API4 SEC-25")
+  @Test
+  void aBudgetIsAtMost100000EuroWithCents() {
+    for (String budget : List.of("0", "60.12", "100000.00")) {
+      assertThat(lenaAsksMarco(withBudget(budget)).occasion().budget())
+          .as(budget)
+          .isEqualByComparingTo(budget);
+    }
+    assertThat(lenaAsksMarco(withBudget(null)).occasion().budget()).isNull();
+    for (String budget : List.of("100000.01", "1e400", "60.125", "-0.01")) {
+      assertThatThrownBy(() -> lenaAsksMarco(withBudget(budget)))
+          .as(budget)
+          .isInstanceOf(BudgetOutOfBounds.class);
+    }
+  }
+
+  private static Occasion withBudget(String budget) {
+    return new Occasion(
+        MOTHER_IN_LAW_VISITING.name(),
+        MOTHER_IN_LAW_VISITING.dateTime(),
+        MOTHER_IN_LAW_VISITING.guests(),
+        MOTHER_IN_LAW_VISITING.dietaryNeeds(),
+        budget == null ? null : new BigDecimal(budget),
+        MOTHER_IN_LAW_VISITING.tastes());
+  }
+
+  @DisplayName(
       "Lena needs Menus for Saturday dinner and Sunday lunch -> two separate requests, each with its own Occasion and id -- B1-S01 US-CA-01a INV-27 R1.E2")
   @Test
   void twoOccasionsAreTwoRequests() {

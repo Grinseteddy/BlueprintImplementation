@@ -255,7 +255,7 @@ Each asked provider has its own deadline. A provider's side times out alone, and
 
 #### INV-27 — US-CA-01 R1: A request covers exactly one Occasion
 - **Slice / command:** B1-S01 · Request help meal plan · **kind:** cardinality
-- **Guard / outcome:** exactly one Occasion (date, guests, dietary needs, budget, tastes); *(step 3 r30, 2026-11-27, readiness gate of increment 4, decided by the user:)* the Occasion is part of the request: its name, date and time with its time zone, number of guests, dietary needs, budget and tastes as given by the Cook — nothing is read from another context
+- **Guard / outcome:** exactly one Occasion (date, guests, dietary needs, budget, tastes); *(step 3 r30, 2026-11-27, readiness gate of increment 4, decided by the user:)* the Occasion is part of the request: its name, date and time with its time zone, number of guests, dietary needs, budget and tastes as given by the Cook — nothing is read from another context. *(step 3 r36, 2026-12-11, from the security review of increment 4, SEC-25, decided by the user:)* the budget, when given, is an amount in euro from 0 to 100,000 with at most 2 decimals; any other is refused
 - **Sources:** map
   - `US-CA-01 R1.E1` **Given/When** Lena asks Marco for a Menu for "Mother-in-law visiting", Sat 19:00, 4 guests, vegetarian, 60 € **Then** Marco gets the Occasion, no courses
   - `US-CA-01 R1.E2` **Given/When** Lena needs Menus for Saturday dinner and Sunday lunch **Then** two separate requests

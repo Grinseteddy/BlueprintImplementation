@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.net.URI;
 import java.time.Instant;
+import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,6 +31,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /**
  * Operations of tag Help Requests (createHelpRequest, getHelpRequestById) through the real web
@@ -811,6 +813,31 @@ class HelpRequestsControllerTest {
         .andExpect(jsonPath("$.rule").value("INV-31"));
 
     assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID)).isEmpty();
+  }
+
+  @DisplayName(
+      "MENU_PROPOSAL with budget 1e400 or 100000.01 -> 400 VALIDATION_FAILED from the spec's maximum; 60.125 (finer than a cent) -> 422 VALIDATION_FAILED with rule INV-27; nothing saved -- B1-S01 US-CA-01a INV-27 (step 3 r36) op createHelpRequest OWASP-API4 SEC-25")
+  @Test
+  void mealPlanRequestWithABudgetOutOfBoundsIsRefused() throws Exception {
+    for (String budget : List.of("1e400", "100000.01")) {
+      mvc.perform(postLenasMealPlanWithBudget(budget))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+    mvc.perform(postLenasMealPlanWithBudget("60.125"))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+        .andExpect(jsonPath("$.rule").value("INV-27"));
+
+    assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID)).isEmpty();
+  }
+
+  private static MockHttpServletRequestBuilder postLenasMealPlanWithBudget(String budget) {
+    return post("/help-requests")
+        .header(AUTHORIZATION, LENA_AS_PREMIUM_COOK)
+        .header("version", "1.0.2")
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(LENAS_MEAL_PLAN_REQUEST.replace("\"budget\": 60", "\"budget\": " + budget));
   }
 
   @DisplayName(
