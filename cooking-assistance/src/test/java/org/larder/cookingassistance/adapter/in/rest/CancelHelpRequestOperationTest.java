@@ -130,19 +130,41 @@ class CancelHelpRequestOperationTest {
   }
 
   @DisplayName(
-      "X5 Tom (not the requester) cancels Lena's request -> 403 NOT_REQUESTER, request stays OPEN -- B3-S03 US-CA-03 ADR0013 op cancelHelpRequest")
+      "X5 Tom (a Community member who may read Lena's request to the Community, not the requester) cancels it -> 403 NOT_REQUESTER, request stays OPEN -- B3-S03 US-CA-03 ADR0013 op cancelHelpRequest (caller changed for SEC-26, user 2026-12-11)")
   @Test
   void onlyTheRequesterCancels() throws Exception {
+    helpRequests.clear();
+    helpRequests.save(HelpRequests.lenaAsksAboutStep4(HelpProviderType.COMMUNITY));
+    String tomAsCommunity =
+        TestTokens.forCook(new CookId(UUID.fromString("0e1b9f4a-7c2d-4e8b-9a61-3f5d2c7b8e10")))
+            .roles("cook", "community")
+            .scope("help:write")
+            .bearer();
+
+    mvc.perform(
+            post(CANCELLATION_PATH)
+                .header(AUTHORIZATION, tomAsCommunity)
+                .header("version", "1.0.7"))
+        .andExpect(status().isForbidden())
+        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.code").value("NOT_REQUESTER"));
+
+    assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().status())
+        .isEqualTo(HelpRequestStatus.OPEN);
+  }
+
+  @DisplayName(
+      "X5b Tom (cook only, may not read Lena's request to Grandma) cancels it -> 404 NOT_FOUND as for an unknown id, request stays OPEN -- B3-S03 US-CA-03 SEC-18 ADR0013 op cancelHelpRequest OWASP-API1 SEC-26")
+  @Test
+  void aCallerWhoMayNotReadTheRequestGets404() throws Exception {
     String tomAsCook =
         TestTokens.forCook(new CookId(UUID.fromString("0e1b9f4a-7c2d-4e8b-9a61-3f5d2c7b8e10")))
             .roles("cook")
             .scope("help:write")
             .bearer();
-
     mvc.perform(post(CANCELLATION_PATH).header(AUTHORIZATION, tomAsCook).header("version", "1.0.7"))
-        .andExpect(status().isForbidden())
-        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-        .andExpect(jsonPath("$.code").value("NOT_REQUESTER"));
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
 
     assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().status())
         .isEqualTo(HelpRequestStatus.OPEN);

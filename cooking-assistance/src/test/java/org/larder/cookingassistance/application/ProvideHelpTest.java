@@ -201,19 +201,78 @@ class ProvideHelpTest {
   }
 
   @DisplayName(
-      "request sent only to Grandma Avatar; Jonas answers -> ProviderNotAsked passes through unchanged -- B3-S02 US-CA-03 INV-01")
+      "request sent only to the Community; Marco (chef and community member, so he may read it) answers as CHEF -> ProviderNotAsked passes through unchanged -- B3-S02 US-CA-03 INV-01 (caller changed for SEC-26, user 2026-12-11)")
   @Test
   void providerNotAskedPassesThrough() {
+    InMemoryHelpRequestRepository onlyCommunityAsked = new InMemoryHelpRequestRepository();
+    onlyCommunityAsked.save(HelpRequests.lenaAsksAboutStep4(HelpProviderType.COMMUNITY));
+    ProvideHelp provideHelp =
+        new ProvideHelp(
+            onlyCommunityAsked, () -> HelpRequests.HELP_ID.value(), HelpRequests.FRIDAY_18_10);
+    Actor marcoAsChefAndCommunity =
+        new Actor(HelpRequests.MARCO, Set.of(Role.CHEF, Role.COMMUNITY), false);
+
+    assertThatThrownBy(
+            () ->
+                provideHelp.execute(
+                    new ProvideHelp.Command(
+                        marcoAsChefAndCommunity,
+                        HelpProviderType.CHEF,
+                        HelpRequests.HELP_REQUEST_ID,
+                        "Warm the bowl",
+                        HelpRequests.BUTTER_WITH_THREE_PHOTOS)))
+        .isInstanceOf(ProviderNotAsked.class);
+    assertThat(onlyCommunityAsked.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().helps())
+        .isEmpty();
+  }
+
+  @DisplayName(
+      "request sent only to Grandma Avatar; Jonas (community, may not read it) answers -> HelpRequestNotFound, as for an unknown id; the same after Lena cancelled it (no INVALID_STATE) -- B3-S02 US-CA-03 SEC-18 ADR0013 OWASP-API1 SEC-26")
+  @Test
+  void aCallerWhoMayNotReadTheRequestFindsNoRequest() {
     InMemoryHelpRequestRepository onlyGrandmaAsked = new InMemoryHelpRequestRepository();
-    onlyGrandmaAsked.save(HelpRequests.lenaAsksAboutStep4(HelpProviderType.GRANDMA_AVATAR));
+    HelpRequest grandmaOnly = HelpRequests.lenaAsksAboutStep4(HelpProviderType.GRANDMA_AVATAR);
+    onlyGrandmaAsked.save(grandmaOnly);
     ProvideHelp provideHelp =
         new ProvideHelp(
             onlyGrandmaAsked, () -> HelpRequests.HELP_ID.value(), HelpRequests.FRIDAY_18_10);
 
     assertThatThrownBy(() -> provideHelp.execute(answerFrom(JONAS_AS_COMMUNITY)))
-        .isInstanceOf(ProviderNotAsked.class);
+        .isInstanceOf(HelpRequestNotFound.class);
+    HelpRequest cancelled = onlyGrandmaAsked.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow();
+    cancelled.cancel(Optional.empty(), HelpRequests.FRIDAY_18_10);
+    onlyGrandmaAsked.save(cancelled);
+    assertThatThrownBy(() -> provideHelp.execute(answerFrom(JONAS_AS_COMMUNITY)))
+        .isInstanceOf(HelpRequestNotFound.class);
     assertThat(onlyGrandmaAsked.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().helps())
         .isEmpty();
+  }
+
+  @DisplayName(
+      "Jonas (community) answers a request sent only to Grandma Avatar -> HelpRequestNotReadable (the request exists); an unknown id -> HelpRequestNotFound, not HelpRequestNotReadable -- B3-S02 US-CA-03 SEC-18 ADR0013 OWASP-A09 SEC-26 SEC-27")
+  @Test
+  void anUnreadableRequestIsToldApartFromAnUnknownOne() {
+    InMemoryHelpRequestRepository onlyGrandmaAsked = new InMemoryHelpRequestRepository();
+    onlyGrandmaAsked.save(HelpRequests.lenaAsksAboutStep4(HelpProviderType.GRANDMA_AVATAR));
+    ProvideHelp provideHelp =
+        new ProvideHelp(
+            onlyGrandmaAsked, () -> HelpRequests.HELP_ID.value(), HelpRequests.FRIDAY_18_10);
+    HelpRequestId unknown =
+        new HelpRequestId(UUID.fromString("00000000-0000-7000-8000-000000000009"));
+
+    assertThatThrownBy(() -> provideHelp.execute(answerFrom(JONAS_AS_COMMUNITY)))
+        .isInstanceOf(HelpRequestNotReadable.class);
+    assertThatThrownBy(
+            () ->
+                provideHelp.execute(
+                    new ProvideHelp.Command(
+                        JONAS_AS_COMMUNITY,
+                        HelpProviderType.COMMUNITY,
+                        unknown,
+                        "Warm the bowl",
+                        HelpRequests.BUTTER_WITH_THREE_PHOTOS)))
+        .isInstanceOf(HelpRequestNotFound.class)
+        .isNotInstanceOf(HelpRequestNotReadable.class);
   }
 
   @DisplayName(
@@ -568,7 +627,7 @@ class ProvideHelpTest {
   }
 
   @DisplayName(
-      "Ana (role chef) answers the request Lena addressed to Marco -> ProviderNotAsked passes through unchanged (rule INV-01), nothing saved -- B1-S02 US-CA-01b INV-29")
+      "Ana (role chef) answers the request Lena addressed to Marco -> HelpRequestNotFound: she may not read it, so it does not exist for her (SEC-26; INV-29 stays the domain's), nothing saved -- B1-S02 US-CA-01b INV-29 SEC-18 ADR0013 OWASP-API1 SEC-26")
   @Test
   void anotherChefIsNotAsked() {
     helpRequests.clear();
@@ -589,8 +648,7 @@ class ProvideHelpTest {
                         HelpRequests.HELP_REQUEST_ID,
                         "Ana's Italian evening",
                         THREE_COURSES)))
-        .isInstanceOfSatisfying(
-            ProviderNotAsked.class, rejection -> assertThat(rejection.rule()).isEqualTo("INV-01"));
+        .isInstanceOf(HelpRequestNotFound.class);
     assertNoHelpSaved();
   }
 

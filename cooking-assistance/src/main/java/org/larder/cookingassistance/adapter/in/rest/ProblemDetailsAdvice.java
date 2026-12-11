@@ -3,6 +3,7 @@ package org.larder.cookingassistance.adapter.in.rest;
 import jakarta.validation.ConstraintViolationException;
 import org.larder.cookingassistance.application.HelpNotFound;
 import org.larder.cookingassistance.application.HelpRequestNotFound;
+import org.larder.cookingassistance.application.HelpRequestNotReadable;
 import org.larder.cookingassistance.application.NotAuthorized;
 import org.larder.cookingassistance.domain.helprequest.ConcurrencyConflict;
 import org.larder.cookingassistance.domain.helprequest.DomainRejection;
@@ -193,6 +194,15 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
 
   @ExceptionHandler({HelpRequestNotFound.class, HelpNotFound.class})
   ResponseEntity<Object> handleNotFound() {
+    return NamedProblem.NOT_FOUND.response();
+  }
+
+  /**
+   * ADR0013 SEC-27: answered as an unknown id, logged as a refusal; the id stays out of the log.
+   */
+  @ExceptionHandler(HelpRequestNotReadable.class)
+  ResponseEntity<Object> handleNotReadable() {
+    LOG.warn("Refused: 404 NOT_READABLE");
     return NamedProblem.NOT_FOUND.response();
   }
 

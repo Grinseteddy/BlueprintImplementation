@@ -25,9 +25,7 @@ public class AcceptHelp {
 
   private void acceptOnce(Command command) {
     HelpRequest request =
-        helpRequests
-            .findById(command.helpRequestId())
-            .orElseThrow(() -> new HelpRequestNotFound(command.helpRequestId()));
+        ReadableHelpRequests.load(helpRequests, command.helpRequestId(), command.actor());
     // ADR0013: only the requester accepts
     command.actor().requireRequesterOf(request, "Accept help");
     request.accept(command.helpId(), clock);

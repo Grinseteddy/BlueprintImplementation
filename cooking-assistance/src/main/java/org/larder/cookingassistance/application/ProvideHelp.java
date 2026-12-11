@@ -51,9 +51,7 @@ public class ProvideHelp {
 
   private HelpId provideHelpOnce(Command command, HelpProvider provider) {
     HelpRequest request =
-        helpRequests
-            .findById(command.helpRequestId())
-            .orElseThrow(() -> new HelpRequestNotFound(command.helpRequestId()));
+        ReadableHelpRequests.load(helpRequests, command.helpRequestId(), command.actor());
     HelpId helpId = new HelpId(ids.next());
     request.provideHelp(helpId, provider, command.answerTitle(), command.answer(), clock);
     helpRequests.save(request);

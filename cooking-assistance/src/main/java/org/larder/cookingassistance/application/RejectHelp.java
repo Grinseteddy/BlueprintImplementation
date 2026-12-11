@@ -25,9 +25,7 @@ public class RejectHelp {
 
   private void rejectOnce(Command command) {
     HelpRequest request =
-        helpRequests
-            .findById(command.helpRequestId())
-            .orElseThrow(() -> new HelpRequestNotFound(command.helpRequestId()));
+        ReadableHelpRequests.load(helpRequests, command.helpRequestId(), command.actor());
     // ADR0013: only the requester rejects
     command.actor().requireRequesterOf(request, "Reject help");
     request.reject(command.helpId(), command.note(), clock);

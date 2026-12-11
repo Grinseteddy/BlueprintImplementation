@@ -25,9 +25,7 @@ public class CancelHelpRequest {
 
   private void cancelOnce(Command command) {
     HelpRequest request =
-        helpRequests
-            .findById(command.helpRequestId())
-            .orElseThrow(() -> new HelpRequestNotFound(command.helpRequestId()));
+        ReadableHelpRequests.load(helpRequests, command.helpRequestId(), command.actor());
     // ADR0013: only the requester cancels
     command.actor().requireRequesterOf(request, "Cancel help request");
     request.cancel(command.note(), clock);

@@ -136,19 +136,42 @@ class AcceptHelpOperationTest {
   }
 
   @DisplayName(
-      "A5 Tom (not the requester) accepts the Help on Lena's request -> 403 NOT_REQUESTER, request stays ANSWERED -- B3-S04 US-CA-03 ADR0013 op acceptHelp")
+      "A5 Tom (a Community member who may read Lena's request to Grandma and the Community, not the requester) accepts Grandma's Help -> 403 NOT_REQUESTER, request stays ANSWERED -- B3-S04 US-CA-03 ADR0013 op acceptHelp (caller changed for SEC-26, user 2026-12-11)")
   @Test
   void onlyTheRequesterAccepts() throws Exception {
+    helpRequests.clear();
+    HelpRequest toBoth =
+        HelpRequests.lenaAsksAboutStep4(
+            HelpProviderType.GRANDMA_AVATAR, HelpProviderType.COMMUNITY);
+    HelpRequests.grandmaExplainsStep4(toBoth);
+    helpRequests.save(toBoth);
+    String tomAsCommunity =
+        TestTokens.forCook(new CookId(UUID.fromString("0e1b9f4a-7c2d-4e8b-9a61-3f5d2c7b8e10")))
+            .roles("cook", "community")
+            .scope("help:write")
+            .bearer();
+
+    mvc.perform(
+            post(ACCEPTANCE_PATH).header(AUTHORIZATION, tomAsCommunity).header("version", "1.0.7"))
+        .andExpect(status().isForbidden())
+        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.code").value("NOT_REQUESTER"));
+
+    assertStillAnswered();
+  }
+
+  @DisplayName(
+      "A5b Tom (cook only, may not read Lena's request to Grandma) accepts Grandma's Help -> 404 NOT_FOUND as for an unknown id, request stays ANSWERED -- B3-S04 US-CA-03 SEC-18 ADR0013 op acceptHelp OWASP-API1 SEC-26")
+  @Test
+  void aCallerWhoMayNotReadTheRequestGets404() throws Exception {
     String tomAsCook =
         TestTokens.forCook(new CookId(UUID.fromString("0e1b9f4a-7c2d-4e8b-9a61-3f5d2c7b8e10")))
             .roles("cook")
             .scope("help:write")
             .bearer();
-
     mvc.perform(post(ACCEPTANCE_PATH).header(AUTHORIZATION, tomAsCook).header("version", "1.0.7"))
-        .andExpect(status().isForbidden())
-        .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-        .andExpect(jsonPath("$.code").value("NOT_REQUESTER"));
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
 
     assertStillAnswered();
   }

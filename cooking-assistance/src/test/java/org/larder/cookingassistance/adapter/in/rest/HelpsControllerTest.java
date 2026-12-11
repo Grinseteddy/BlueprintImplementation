@@ -242,13 +242,41 @@ class HelpsControllerTest {
   }
 
   @DisplayName(
-      "request sent only to Grandma Avatar -> 403 PROVIDER_NOT_ASKED with rule INV-01 -- B3-S02 US-CA-03 INV-01 op provideHelp")
+      "request sent only to the Community; Marco (chef and community member, so he may read it) answers as CHEF -> 403 PROVIDER_NOT_ASKED with rule INV-01 -- B3-S02 US-CA-03 INV-01 op provideHelp (caller changed for SEC-26, user 2026-12-11)")
   @Test
   void providerNotAskedIsForbidden() throws Exception {
     helpRequests.clear();
+    helpRequests.save(HelpRequests.lenaAsksAboutStep4(HelpProviderType.COMMUNITY));
+    String marcoAsChefAndCommunity =
+        TestTokens.forCook(HelpRequests.MARCO)
+            .roles("chef", "community")
+            .scope("help:write")
+            .bearer();
+
+    expectRejection(
+        marcoAsChefAndCommunity,
+        JONAS_ANSWER.replace("\"COMMUNITY\"", "\"CHEF\""),
+        403,
+        "PROVIDER_NOT_ASKED",
+        "INV-01");
+  }
+
+  @DisplayName(
+      "request sent only to Grandma Avatar; Jonas (community, may not read it) answers -> 404 NOT_FOUND as for an unknown id, no Help saved -- B3-S02 US-CA-03 SEC-18 ADR0013 op provideHelp OWASP-API1 SEC-26")
+  @Test
+  void aCallerWhoMayNotReadTheRequestGets404() throws Exception {
+    helpRequests.clear();
     helpRequests.save(HelpRequests.lenaAsksAboutStep4(HelpProviderType.GRANDMA_AVATAR));
 
-    expectRejection(JONAS_AS_COMMUNITY, JONAS_ANSWER, 403, "PROVIDER_NOT_ASKED", "INV-01");
+    mvc.perform(
+            post("/help-requests/" + REQUEST_ID + "/helps")
+                .header(AUTHORIZATION, JONAS_AS_COMMUNITY)
+                .header("version", "1.0.3")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(JONAS_ANSWER))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    assertNoHelpSaved();
   }
 
   @DisplayName(
@@ -836,9 +864,9 @@ class HelpsControllerTest {
   }
 
   @DisplayName(
-      "Ana (role chef) posts a Menu on the request Lena addressed to Marco -> 403 PROVIDER_NOT_ASKED with rule INV-01, no Help saved -- B1-S02 US-CA-01b INV-29 op provideHelp")
+      "Ana (role chef) posts a Menu on the request Lena addressed to Marco -> 404 NOT_FOUND: she may not read it (SEC-26; INV-29 stays the domain's), no Help saved -- B1-S02 US-CA-01b INV-29 SEC-18 ADR0013 op provideHelp OWASP-API1 SEC-26")
   @Test
-  void anotherChefIs403() throws Exception {
+  void anotherChefGets404() throws Exception {
     lenasMealPlanRequestIsStored();
     String anaAsChef =
         TestTokens.forCook(new CookId(UUID.fromString("39a7aed5-2e50-48c8-8aa6-f3afa9f03f75")))
@@ -846,7 +874,14 @@ class HelpsControllerTest {
             .scope("help:write")
             .bearer();
 
-    expectRejection(anaAsChef, menuOf(THREE_COURSES), 403, "PROVIDER_NOT_ASKED", "INV-01");
+    mvc.perform(
+            post("/help-requests/" + REQUEST_ID + "/helps")
+                .header(AUTHORIZATION, anaAsChef)
+                .header("version", "1.0.3")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(menuOf(THREE_COURSES)))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
     assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().helps()).isEmpty();
   }
 

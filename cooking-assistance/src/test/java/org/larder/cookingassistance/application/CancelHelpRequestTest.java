@@ -37,6 +37,9 @@ class CancelHelpRequestTest {
           new CookId(UUID.fromString("0e1b9f4a-7c2d-4e8b-9a61-3f5d2c7b8e10")),
           Set.of(Role.COOK),
           false);
+  // SEC-26: Tom as a Community member may read Lena's request to the Community, not act on it
+  static final Actor TOM_AS_COMMUNITY =
+      new Actor(TOM.id(), Set.of(Role.COOK, Role.COMMUNITY), false);
 
   final InMemoryHelpRequestRepository helpRequests = new InMemoryHelpRequestRepository();
   final CancelHelpRequest useCase = new CancelHelpRequest(helpRequests, HelpRequests.FRIDAY_18_10);
@@ -44,6 +47,22 @@ class CancelHelpRequestTest {
   @BeforeEach
   void lenasRequestToGrandmaIsStored() {
     helpRequests.save(HelpRequests.lenaAsksAboutStep4(HelpProviderType.GRANDMA_AVATAR));
+  }
+
+  private void lenasRequestToTheCommunityIsStored() {
+    helpRequests.clear();
+    helpRequests.save(HelpRequests.lenaAsksAboutStep4(HelpProviderType.COMMUNITY));
+  }
+
+  @DisplayName(
+      "Tom (cook only, may not read Lena's request to Grandma) cancels it -> HelpRequestNotFound as for an unknown id, still OPEN, nothing saved -- B3-S03 US-CA-03 SEC-18 ADR0013 OWASP-API1 SEC-26")
+  @Test
+  void aCallerWhoMayNotReadTheRequestFindsNoRequestToCancel() {
+    assertThatThrownBy(() -> useCase.execute(cancellationBy(TOM)))
+        .isInstanceOf(HelpRequestNotFound.class);
+    assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().status())
+        .isEqualTo(HelpRequestStatus.OPEN);
+    assertThat(helpRequests.recordedEvents()).noneMatch(HelpRequestCancelled.class::isInstance);
   }
 
   static CancelHelpRequest.Command cancellationBy(Actor actor) {
@@ -89,10 +108,12 @@ class CancelHelpRequestTest {
   }
 
   @DisplayName(
-      "Tom (not the requester) cancels Lena's request -> NotAuthorized, nothing saved -- B3-S03 US-CA-03 ADR0013 requester only")
+      "Tom (a Community member who may read Lena's request to the Community, not the requester) cancels it -> NotAuthorized, nothing saved -- B3-S03 US-CA-03 ADR0013 requester only (caller changed for SEC-26, user 2026-12-11)")
   @Test
   void onlyTheRequesterCancels() {
-    assertThatThrownBy(() -> useCase.execute(cancellationBy(TOM)))
+    lenasRequestToTheCommunityIsStored();
+
+    assertThatThrownBy(() -> useCase.execute(cancellationBy(TOM_AS_COMMUNITY)))
         .isInstanceOf(NotAuthorized.class);
     assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().status())
         .isEqualTo(HelpRequestStatus.OPEN);
@@ -163,10 +184,12 @@ class CancelHelpRequestTest {
   }
 
   @DisplayName(
-      "N1 Tom (not the requester) cancels Lena's request -> NotAuthorized with code NOT_REQUESTER (spec 403 NOT_REQUESTER); a provider type refused in ProvideHelp keeps NOT_AUTHORIZED -- B3-S03 US-CA-03 ADR0013 (step 8 r1 from step 9)")
+      "N1 Tom (a Community member who may read Lena's request to the Community, not the requester) cancels it -> NotAuthorized with code NOT_REQUESTER (spec 403 NOT_REQUESTER); a provider type refused in ProvideHelp keeps NOT_AUTHORIZED -- B3-S03 US-CA-03 ADR0013 (step 8 r1 from step 9)")
   @Test
   void theRequesterCheckCarriesCodeNotRequester() {
-    assertThatThrownBy(() -> useCase.execute(cancellationBy(TOM)))
+    lenasRequestToTheCommunityIsStored();
+
+    assertThatThrownBy(() -> useCase.execute(cancellationBy(TOM_AS_COMMUNITY)))
         .isInstanceOfSatisfying(
             NotAuthorized.class, refusal -> assertThat(refusal.code()).isEqualTo("NOT_REQUESTER"));
     assertThat(new NotAuthorized("Provide Help as CHEF", Role.COMMUNITY).code())

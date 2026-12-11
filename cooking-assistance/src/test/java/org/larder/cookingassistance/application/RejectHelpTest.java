@@ -53,6 +53,17 @@ class RejectHelpTest {
     helpRequests.save(request);
   }
 
+  @DisplayName(
+      "Tom (cook only, may not read Lena's request to Grandma) rejects Grandma's Help -> HelpRequestNotFound as for an unknown id, still ANSWERED -- B3-S05 US-CA-03 SEC-18 ADR0013 OWASP-API1 SEC-26")
+  @Test
+  void aCallerWhoMayNotReadTheRequestFindsNoRequestToReject() {
+    assertThatThrownBy(() -> useCase.execute(rejectionBy(TOM, "warm water didn't help")))
+        .isInstanceOf(HelpRequestNotFound.class);
+    assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().status())
+        .isEqualTo(HelpRequestStatus.ANSWERED);
+    assertThat(helpRequests.recordedEvents()).noneMatch(HelpRejected.class::isInstance);
+  }
+
   static RejectHelp.Command rejectionBy(Actor actor, String note) {
     return new RejectHelp.Command(actor, HelpRequests.HELP_REQUEST_ID, HelpRequests.HELP_ID, note);
   }
@@ -105,10 +116,20 @@ class RejectHelpTest {
   }
 
   @DisplayName(
-      "Tom (not the requester) rejects the Help on Lena's request -> NotAuthorized, nothing saved -- B3-S05 US-CA-03 ADR0013 requester only")
+      "Tom (a Community member who may read Lena's request to Grandma and the Community, not the requester) rejects Grandma's Help -> NotAuthorized, nothing saved -- B3-S05 US-CA-03 ADR0013 requester only (caller changed for SEC-26, user 2026-12-11)")
   @Test
   void onlyTheRequesterRejects() {
-    assertThatThrownBy(() -> useCase.execute(rejectionBy(TOM, "warm water didn't help")))
+    helpRequests.clear();
+    HelpRequest toBoth =
+        HelpRequests.lenaAsksAboutStep4(
+            HelpProviderType.GRANDMA_AVATAR, HelpProviderType.COMMUNITY);
+    HelpRequests.grandmaExplainsStep4(toBoth);
+    helpRequests.save(toBoth);
+
+    assertThatThrownBy(
+            () ->
+                useCase.execute(
+                    rejectionBy(CancelHelpRequestTest.TOM_AS_COMMUNITY, "warm water didn't help")))
         .isInstanceOf(NotAuthorized.class);
     assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().status())
         .isEqualTo(HelpRequestStatus.ANSWERED);
