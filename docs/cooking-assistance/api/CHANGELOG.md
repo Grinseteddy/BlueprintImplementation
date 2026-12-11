@@ -1,5 +1,13 @@
 # Cook Assistance API — changelog
 
+## OpenAPI 1.0.23 and AsyncAPI 1.0.19 — 2026-12-11 (step 4 r35, from step 14 of increment 4)
+
+| Change | Why |
+|---|---|
+| `Occasion.budget` (both specs): `maximum: 100000`; the description names the 2-decimal scale, refused by the service with 422 VALIDATION_FAILED | SEC-25 (INV-27 r36): an unbounded budget was stored (1e400) and its HelpRequestCreated dead-lettered as "Infinity", so the Chef was never told. No `multipleOf`: the runtime validator (networknt 1.5.9) turns a huge number into Infinity there and answers 500 (user, 2026-12-11). Narrower for a client sending a budget above 100,000 (oasdiff: a warning on `createHelpRequest`; the published HelpRequestCreated only narrows what consumers receive) — the QS-15 gate passes without an ignore line |
+| `provideHelp`, `cancelHelpRequest`, `acceptHelp`, `rejectHelp`, `ForbiddenResponse`, `NotFoundResponse`: a caller who may not read the request gets 404 NOT_FOUND; 403 and 409 only for callers who may read it, except the 403 answered before any request is loaded: NOT_AUTHORIZED (provide help, a missing role) and INSUFFICIENT_SCOPE (a missing scope) (security re-test O-19 and its reverse check). `createHelpRequest` names the 422 VALIDATION_FAILED (INV-27) for a budget with more than 2 decimals | SEC-26 (ADR0013 addition 2026-12-11) and SEC-25; reverse check after the rework (user, 2026-12-11). Description only |
+| `version` header accepts 1.0.23 (OpenAPI) | |
+
 ## OpenAPI 1.0.22 and AsyncAPI 1.0.18 — 2026-12-10 (step 4 r34, from step 13 of increment 4)
 
 | Change | Why |

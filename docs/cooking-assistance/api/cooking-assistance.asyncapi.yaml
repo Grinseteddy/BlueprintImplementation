@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Cooking Assistance
-  version: 1.0.18
+  version: 1.0.19
   description: |
     Event-driven API of the Cooking Assistance bounded context. It provides help
     for cooks in planning and preparation of meals and dinners: cooks create help
@@ -714,7 +714,8 @@ components:
         budget:
           type: number
           minimum: 0
-          description: Budget for the meal, in euro
+          maximum: 100000
+          description: Budget for the meal, in euro - 0 to 100,000 with at most 2 decimals (INV-27)
         tastes:
           type: string
           maxLength: 2000

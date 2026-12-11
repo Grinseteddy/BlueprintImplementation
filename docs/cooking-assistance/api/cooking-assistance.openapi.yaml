@@ -9,7 +9,7 @@ info:
 
     Clients must be tolerant readers: ignore unknown fields and handle unknown enum values
     (status, type and error codes can grow in later minor versions).
-  version: 1.0.22
+  version: 1.0.23
   contact:
     name: Annegret Junker
     email: annegret.junker@larder.org
@@ -81,7 +81,8 @@ paths:
         Rule violations that depend on state are answered with 422 and a Problem Details code:
         - NOT_PREMIUM: only premium cooks may ask a chef (the access token's claim `premium` is true, ADR0012);
         - OCCASION_TOO_CLOSE: a menu request needs at least 48 h before the occasion;
-        - CHEF_UNAVAILABLE: the chef cannot answer before the deadline (planned: INV-30 waits for a Chef calendar).
+        - CHEF_UNAVAILABLE: the chef cannot answer before the deadline (planned: INV-30 waits for a Chef calendar);
+        - VALIDATION_FAILED (rule INV-27): a budget with more than 2 decimals.
       security:
         - oAuth2:
             - help:write
@@ -149,6 +150,7 @@ paths:
         The requester cancels an OPEN or ANSWERED help request at any time, with an optional note
         the providers can see. The request becomes CANCELLED.
         Only the requester may cancel (403 NOT_REQUESTER); a CLOSED or CANCELLED request cannot be cancelled (409 INVALID_STATE).
+        A caller who may not read the request (SEC-18) gets 404 NOT_FOUND as for an unknown id (ADR0013, SEC-26); the 403 and 409 answers are for callers who may read it.
         A blank note counts as no note.
       security:
         - oAuth2:
@@ -223,8 +225,9 @@ paths:
         The request becomes ANSWERED and can still be answered by other asked providers.
         Rule violations:
         - 403 OWN_REQUEST: a cook never answers their own request;
-        - 403 PROVIDER_NOT_ASKED: the caller's provider type is not a preferred provider of the request;
-        - 409 INVALID_STATE: the request is CLOSED or CANCELLED, or the caller's side has timed out;
+        - 404 NOT_FOUND: the caller may not read the request (SEC-18), as for an unknown id (ADR0013, SEC-26);
+        - 403 PROVIDER_NOT_ASKED: the caller may read the request, but answers with a provider type it does not ask;
+        - 409 INVALID_STATE: the request (which the caller may read) is CLOSED or CANCELLED, or the caller's side has timed out;
         - 422 ANSWER_DOES_NOT_MATCH_REQUEST: answerType, recipe, howToStep or ingredient differ from the request;
         - 422 SUBSTITUTE_REJECTED_BEFORE: a substitute the cook rejected earlier is proposed again.
         A body that breaks the schema (e.g. more than 10 images) is answered with 400 VALIDATION_FAILED.
@@ -302,6 +305,7 @@ paths:
         provider; the request becomes CLOSED and the help is marked accepted.
         Only the requester may accept (403 NOT_REQUESTER); the request must be ANSWERED (409 INVALID_STATE);
         a help already rejected cannot be accepted (409 INVALID_STATE).
+        A caller who may not read the request (SEC-18) gets 404 NOT_FOUND as for an unknown id (ADR0013, SEC-26); the 403 and 409 answers are for callers who may read it.
       security:
         - oAuth2:
             - help:write
@@ -344,6 +348,7 @@ paths:
         For a menu request the requester may pass the request on to another available chef (nextChef),
         who does not see the rejected menu.
         Only the requester may reject (403 NOT_REQUESTER); the request must be ANSWERED (409 INVALID_STATE).
+        A caller who may not read the request (SEC-18) gets 404 NOT_FOUND as for an unknown id (ADR0013, SEC-26); the 403 and 409 answers are for callers who may read it.
       security:
         - oAuth2:
             - help:write
@@ -502,8 +507,8 @@ components:
       description: Version of the API the client was built against.
       schema:
         type: string
-        default: "1.0.22"
-        enum: ["1.0.0", "1.0.1", "1.0.2", "1.0.3", "1.0.4", "1.0.5", "1.0.6", "1.0.7", "1.0.8", "1.0.9", "1.0.10", "1.0.11", "1.0.12", "1.0.13", "1.0.14", "1.0.15", "1.0.16", "1.0.17", "1.0.18", "1.0.19", "1.0.20", "1.0.21", "1.0.22"]
+        default: "1.0.23"
+        enum: ["1.0.0", "1.0.1", "1.0.2", "1.0.3", "1.0.4", "1.0.5", "1.0.6", "1.0.7", "1.0.8", "1.0.9", "1.0.10", "1.0.11", "1.0.12", "1.0.13", "1.0.14", "1.0.15", "1.0.16", "1.0.17", "1.0.18", "1.0.19", "1.0.20", "1.0.21", "1.0.22", "1.0.23"]
 
   schemas:
     HelpType:
@@ -658,9 +663,10 @@ components:
           examples:
             - - vegetarian
         budget:
-          description: Budget for the meal, in euro.
+          description: Budget for the meal, in euro - 0 to 100,000 with at most 2 decimals (INV-27); a finer amount is refused with 422 VALIDATION_FAILED.
           type: number
           minimum: 0
+          maximum: 100000
           examples:
             - 60
         tastes:
@@ -1518,14 +1524,14 @@ components:
             $ref: '#/components/schemas/Problem'
 
     ForbiddenResponse:
-      description: Access forbidden, e.g. the caller is not the requester, answers their own request or was not asked
+      description: Access forbidden, e.g. the caller is not the requester, answers their own request or was not asked (only on a help request the caller may read), or, for any id, the caller lacks the role (NOT_AUTHORIZED, provide help) or the token the scope (INSUFFICIENT_SCOPE)
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
 
     NotFoundResponse:
-      description: Resource not found
+      description: Resource not found, or a help request the caller may not read (SEC-18, SEC-26)
       content:
         application/problem+json:
           schema:
