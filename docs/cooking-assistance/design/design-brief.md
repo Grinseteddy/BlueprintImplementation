@@ -23,10 +23,10 @@ The four per-board briefs are identical in structure and differ only in the vari
 | requester (cook Id) | model | |
 | type | model | Menu proposal (B1) · Ingredient Substitute (B2) · Preparation Step Explanation (B3) · Steps to Mitigate Catastrophe (B4) |
 | status | model v2 | Open · Answered · Closed |
-| preferred Provider(s) | model | Chef · Community · Grandma Avatar; stored as **asked providers** (`AskedProvider`): per provider type its deadline and state Asked · Answered · Timed out *(step 6 r1, 2026-11-01, reverse check of increment 0)* |
+| preferred Provider(s) | model | Chef · Community · Grandma Avatar; stored as **asked providers** (`AskedProvider`): per provider type its deadline and state Asked · Answered · Timed out *(step 6 r1, 2026-11-01, reverse check of increment 0)*; for a Chef picked by name also the named provider (`asked_provider.provider`) *(step 2 revision, 2026-12-12, reverse check of increment 4)* |
 | recipe | model / map | mandatory for B2 and B3; optional for B4 ("can be provided not mandatory", on board); B1 ⟨open⟩ |
 | howTo Step | model | B3 only: one numbered step of one recipe (map US-CA-03 R2) |
-| ingredients | model | B2 only: one ingredient plus substitute requirements (map US-CA-02 R2 vs model "ingredients" 0..* → contradiction `R_EM02_R2`) |
+| ingredient | model | B2 only: one ingredient (`ingredient`, `ingredientName`) plus substitute requirements (map US-CA-02 R2 vs model "ingredients" 0..* → contradiction `R_EM02_R2`) *(step 2 revision, 2026-12-12, reverse check of increment 4)* |
 | title, description, pictures | model / map | pictures 0..* (model v2) vs 0..10 (glossary v2); text only for B3 (map R3); photos allowed for B4 (map R3) |
 | deadline | map, inferred as state | per asked provider, length per type: B3 12 h · B2 24 h · B4 15 min Community / 5 min Grandma · B1 48 h or 24 h before the Occasion |
 | notes | map | two kinds: a rejection note names the Help it rejects, a cancellation note names none (INV-06, INV-08); kept and shown on the requester's later requests for the same step of the same recipe (B3 R6, B4 R7); rejected substitutes not proposed again (B2 R5) *(step 2 revision, 2026-11-06, reverse check of increment 1)*; shown only to readers who may read the earlier request (SEC-18) *(step 2 revision, 2026-12-10, review of increment 4)* |
@@ -41,12 +41,12 @@ The four per-board briefs are identical in structure and differ only in the vari
 - help provider type: Chef / Grandma Avatar / Community
 - help provider 0..1
 - answer title
-- answer, with answerType and oneOf: substitutes / preparation step explanation / catastrophe mitigation / menu proposal
+- answer, one of: substitutes / preparation step explanation / catastrophe mitigation / menu proposal; in the domain its kind is its `HelpAnswer` subtype (no answerType field); `answerType` exists in the API (OpenAPI), the messages (AsyncAPI) and the stored `help.answer` jsonb, where `AnswerJsonMapper` dispatches on it *(step 2 revision, 2026-12-12, reverse check of increment 4)*
 - images — inside the answer (e.g. the preparation step explanation; `help.answer` is jsonb, ADR0009 addition)
-- isAccepted · isRejected — a rejected Help is never accepted later (INV-39) *(step 2 revision, 2026-11-06, reverse check of increment 1)*
+- isAccepted · isRejected — a rejected Help is never accepted later (INV-39) *(step 2 revision, 2026-11-06, reverse check of increment 1)*; columns `help.accepted`, `help.rejected` *(step 2 revision, 2026-12-12, reverse check of increment 4)*
 
 **Invariants (model):**
-- answerType = the request's type
+- the answer's kind (HelpAnswer subtype; answerType in API, messages and jsonb) = the request's type (INV-37) *(step 2 revision, 2026-12-12, reverse check of increment 4)*
 - same recipe / howTo / ingredientId as in the request
 - a cook can answer their own request, except for Chef requests
 
@@ -62,15 +62,15 @@ The four per-board briefs are identical in structure and differ only in the vari
 
 | Slice | Command → aggregate | Preconditions / invariants | Success event | Rejections (inferred names) |
 |---|---|---|---|---|
-| B3-S01 | Request help Preparation step → Help Request | every Cook can ask (map R1) · providers ⊆ {Community, Grandma Avatar}, never Chef (on board; map R1) · recipe mandatory (model) · exactly one howTo step of one recipe (map R2) · text only (map R3) · status := Open, deadline := now + 12 h (map R8) | Help requested | Chef not allowed · step missing · pictures not allowed — built: ChefNotAllowed · NoHelpProviderChosen (INV-01) · RecipeRequired · PreparationStepRequired (INV-02); pictures are refused by the request schema (INV-03) *(step 6 r1, 2026-11-01, reverse check of increment 0)* |
-| B2-S01 | Request help ingredients → Help Request | as B3-S01, plus: one ingredient with substitute requirements (map R2) · recipe mandatory (model) · deadline 24 h | Help requested | |
-| B4-S01 | Request help Catastrophe → Help Request | providers Community / Grandma · one catastrophe, one dish, recipe optional (map R2; on board) · photos allowed (map R3) · deadline 15 min / 5 min | Help requested | |
-| B1-S01 | Request help meal plan → Help Request | premium Cook only (on board ×2; map R3) · Chef selected by name (on board; map R4) · Chef can answer in time, in their time zone (map R5) · one Occasion (map R1) · ≥ 48 h before the Occasion (map R9) · Chef exclusive (SADR0001; model) · several open requests allowed (map R4) | Help requested | not premium · Chef not selected · Chef unavailable · Occasion too close |
-| B*-S02 | Provide Help → Help Request (adds a Help entity; D1) | request is Open or Answered (model v2: answered can still be answered) · provider in the request's providers · a Cook never answers their own request (on board; D3) · answerType = request type · same recipe / step / ingredient · B1: Chef only and exclusive (D2), a Chef may review a Grandma Menu (on board; map R6) · B2: several substitutes (map R3) · B3: may include pictures (map R4) | Help provided; Help Request → Answered | request closed or cancelled · wrong provider · type mismatch — built for B3: InvalidHelpRequestState (`LIFECYCLE`) · ProviderNotAsked (INV-01) · OwnRequest (INV-36) · TooManyPictures (INV-38) · AnswerDoesNotMatchRequest (INV-37) *(step 6 r1, 2026-11-01, reverse check of increment 0)* |
+| B3-S01 | Request help Preparation step → Help Request (use case `RequestHelpWithPreparationStep`) | every Cook can ask (map R1) · providers ⊆ {Community, Grandma Avatar}, never Chef (on board; map R1) · recipe mandatory (model) · exactly one howTo step of one recipe (map R2) · text only (map R3) · status := Open, deadline := now + 12 h (map R8) | Help requested | Chef not allowed · step missing · pictures not allowed — built: ChefNotAllowed · NoHelpProviderChosen (INV-01) · RecipeRequired · PreparationStepRequired (INV-02); pictures are refused by the request schema (INV-03) *(step 6 r1, 2026-11-01, reverse check of increment 0)* |
+| B2-S01 | Request help ingredients → Help Request (use case `RequestHelpWithIngredient`) | as B3-S01, plus: one ingredient with substitute requirements (map R2) · recipe mandatory (model) · deadline 24 h | Help requested | |
+| B4-S01 | Request help Catastrophe → Help Request (use case `RequestHelpWithCatastrophe`) | providers Community / Grandma · one catastrophe, one dish, recipe optional (map R2; on board) · photos allowed (map R3) · deadline 15 min / 5 min | Help requested | |
+| B1-S01 | Request help meal plan → Help Request (use case `RequestHelpWithMealPlan`) | premium Cook only (on board ×2; map R3) · Chef selected by name (on board; map R4) · Chef can answer in time, in their time zone (map R5) · one Occasion (map R1) · ≥ 48 h before the Occasion (map R9) · Chef exclusive (SADR0001; model) · several open requests allowed (map R4) | Help requested | not premium · Chef not selected · Chef unavailable (ChefUnavailable: planned, INV-30, not in increment 4) · Occasion too close *(step 2 revision, 2026-12-12, reverse check of increment 4)* |
+| B*-S02 | Provide Help → Help Request (adds a Help entity; D1) | request is Open or Answered (model v2: answered can still be answered) · provider in the request's providers · a Cook never answers their own request (on board; D3) · the answer's kind (HelpAnswer subtype; answerType in API, messages and jsonb) = the request's type (INV-37) *(step 2 revision, 2026-12-12, reverse check of increment 4)* · same recipe / step / ingredient · B1: Chef only and exclusive (D2), a Chef may review a Grandma Menu (on board; map R6) · B2: several substitutes (map R3) · B3: may include pictures (map R4) | Help provided; Help Request → Answered | request closed or cancelled · wrong provider · type mismatch — built for B3: InvalidHelpRequestState (`LIFECYCLE`) · ProviderNotAsked (INV-01) · OwnRequest (INV-36) · TooManyPictures (INV-38) · AnswerDoesNotMatchRequest (INV-37) *(step 6 r1, 2026-11-01, reverse check of increment 0)* |
 | B3-S03 | Cancel help request → Help Request | only the requester (inferred; `Q_ESD_CancelActor`) · request Open or Answered · optional note (map US-CA-03 R7) · at any time while Open or Answered (map US-CA-03 R7; D4) | Help request cancelled | not requester · already closed or cancelled |
 | B3-S04 | Accept help → Help Request (sets Help.isAccepted; one transaction, D1) *added* | requester only · Help belongs to the request · request Answered · accepting closes the whole request (maps 02 R3, 03 R4, 04 R5) · "at least one Help must be accepted" (model v2) | Help accepted → status Closed | not answered · foreign help |
 | B3-S05 | Reject help → Help Request *added* | requester only · a note on what didn't work · resent to the same providers · new deadline (12 h / 24 h / per type) · rejected substitutes kept (B2 R5) · B1: reset gives 48 h, at most until 24 h before the Occasion; no time left → nobody asked again, request cancelled (INV-35) | Help rejected → status Open | |
-| B3-S06 | Time out help request → Help Request *added, automation* | trigger: clock at the deadline, while the request is still Open, with no answer yet (INV-09, §3) *(step 2 revision, 2026-11-06, reverse check of increment 1)* ("System cancels request when answer takes too long", on board) · suggest a provider not yet asked (maps 02 R7, 03 R8, 04 R9) | Help request timed out → status Cancelled (D5) | — |
+| B3-S06 | Time out help request → Help Request *added, automation* (use case `TimeOutDueHelpRequests`, policy driven by `TimeOutPolling`) | trigger: clock past an asked provider's deadline, while the request is Open (INV-09, §3) *(step 2 revision, 2026-11-06, reverse check of increment 1)*; only Open is required, so a request Open again after a rejection, whose sides were asked again, times out the same way · each side past its deadline times out alone, with no event; the request times out once every asked side has (INV-26, ADR0021) *(step 2 revision, 2026-12-12, reverse check of increment 4)* ("System cancels request when answer takes too long", on board) · suggest a provider not yet asked (maps 02 R7, 03 R8, 04 R9) | once every side has timed out: Help request timed out → status Cancelled (D5) | — |
 
 ## 3. Lifecycle — Help Request (one state machine for all four boards)
 
@@ -84,9 +84,11 @@ States:
 | Open | Provide Help | Help provided | Answered |
 | Answered | Provide Help | Help provided | Answered (model v2: "can still be answered") |
 | Answered | Accept help | Help accepted | **Closed** (terminal) |
-| Answered | Reject help | Help rejected | Open, with a new deadline (inferred: "the request stays open", map 02 R4); a Menu with no time left → Cancelled (INV-35, step 2 revision 2026-12-10) |
+| Answered | Reject help | Help rejected | Open, with a new deadline (inferred: "the request stays open", map 02 R4) |
+| Answered | Reject help, a Menu with no time left (INV-35) | Help rejected, then Help request cancelled (reason NO_TIME_LEFT) | Open (nobody asked again, sides as they were), then **Cancelled** — both in one command, `HelpRequest.reject` *(step 2 revision, 2026-12-10; step 2 revision, 2026-12-12, reverse check of increment 4)* |
 | Open / Answered | Cancel help request | Help request cancelled | **Cancelled** (terminal) |
-| Open | Time out help request (clock) | Help request timed out | **Cancelled** (terminal) |
+| Open | Time out help request (clock), a side past its deadline | — (the side times out alone, no event) | Open |
+| Open | Time out help request (clock), every asked side timed out | Help request timed out | **Cancelled** (terminal; ADR0021) *(step 2 revision, 2026-12-12, reverse check of increment 4)* |
 
 ```mermaid
 stateDiagram-v2
@@ -94,9 +96,10 @@ stateDiagram-v2
   Open --> Answered: Help provided
   Answered --> Answered: Help provided
   Answered --> Closed: Help accepted
-  Answered --> Open: Help rejected (new deadline)
-  Answered --> Cancelled: Help rejected, no time left (INV-35)
-  Open --> Cancelled: cancelled / timed out (Help request timed out)
+  Answered --> Open: Help rejected (new deadline, or for a Menu with no time left nobody asked again)
+  Open --> Cancelled: Help request cancelled (NO_TIME_LEFT, right after Help rejected, INV-35)
+  Open --> Open: a side timed out (no event)
+  Open --> Cancelled: cancelled / Help request timed out (every side timed out)
   Answered --> Cancelled: cancelled
   Closed --> [*]
   Cancelled --> [*]
@@ -109,8 +112,8 @@ Illegal in Closed and Cancelled: every command.
 | Policy | Reacts to | Does | Classification | Read model / evidence |
 |---|---|---|---|---|
 | Notify | Help requested (published as HelpRequestCreated) | Notification: "Cook notified" | cross-context (on board) | US-CA-04 R4: Community notified of every request sent to it |
-| Grandma Avatar | consumes the request | publishes HelpProvided; Cook Assistance consumes it → Provide Help | cross-context (AsyncAPI; ADR0003) | — |
-| Timeout | clock reaches the deadline | Time out help request | time-triggered automation | deadline in Help Request |
+| Grandma Avatar | consumes the request | publishes GrandmaHelpProvided; Cook Assistance consumes it → Provide Help (HelpProvided is this module's own outbound event) *(step 2 revision, 2026-12-12, reverse check of increment 4)* | cross-context (AsyncAPI; ADR0003) | — |
+| Timeout | clock passes a deadline (`TimeOutPolling`) | Time out help request (`TimeOutDueHelpRequests`) | time-triggered automation | deadline in Help Request |
 
 Hotspot "Define timeouts" — answered per type by the Example Maps:
 - B3: 12 h
@@ -122,8 +125,8 @@ Hotspot "Define timeouts" — answered per type by the Example Maps:
 
 | Read model | Source events | Used by | Fields |
 |---|---|---|---|
-| Help request <type> (B1–B4; UI "Show help request") | Help requested, Help provided, cancelled, accepted, rejected | Cook; providers | request fields, status, deadline, notes |
-| Help <type> (UI "Show help") | Help provided, accepted | Cook | answer, provider, isAccepted |
+| Help request (UI "Show help request"): one view for every type, `HelpRequestView` via `HelpRequestQueries` *(step 2 revision, 2026-12-12, reverse check of increment 4)* | Help requested, Help provided, cancelled, accepted, rejected | Cook; providers | request fields, status, asked providers with deadlines, notes, previousNotes |
+| Help (UI "Show help"): one view for every type, `HelpView` via `HelpRequestQueries` | Help provided, accepted, rejected | Cook | answer, provider, accepted, rejection note |
 | Recipe / Recipe Ingredient / Recipe Preparation step | — | requester while composing a request | Recipe Catalog's read models, consumed (upstream) |
 
 ## 6. Completeness findings
@@ -174,16 +177,16 @@ Other open questions carried from the graph:
 
 - **Slice plan:** all `*-S02` slices (Provide Help) now target the **Help Request** aggregate. B3-S04 and B3-S05 stay single-aggregate. No slice moves board; board order and story order are unchanged.
 - **Walking skeleton (B3-S01 + B3-S02):** unchanged and simpler. Provide Help, whether from the broker or from the API, is one aggregate.
-- **User stories:** every user story maps to brief rows through its slices.
+- **User stories:** every user story maps to brief rows through its slices. The story ↔ slice links are kept in one place only: `boards-slices.md` §4 ("User stories" column) *(step 2 revision, 2026-12-12, reverse check of increment 4)*.
 
-| User story | Slices | Outcome shown in |
-|---|---|---|
-| US-CA-03 | B3-S01…S06 | read models Help request / Help Preparation step |
-| US-CA-02 | B2-S01, S02, B3-S03…S06 | Help request Ingredient, Help Substitutions |
-| US-CA-04 | B4-S01, S02, B3-S03…S06 | Help request / Help Catastrophe; Community notification is Notification's (cross-context) |
-| US-CA-01a | B1-S01 | Help request Meal plan |
-| US-CA-01b | B1-S02, B3-S04, S05 | Help Meal plan |
-| US-CA-01c | B3-S03, S05, S06 | B1 deadlines: 48 h, or 24 h before the Occasion |
+| User story | Outcome shown in |
+|---|---|
+| US-CA-03 | `HelpRequestView` / `HelpView` (one view per aggregate, §5) |
+| US-CA-02 | `HelpRequestView` / `HelpView` |
+| US-CA-04 | `HelpRequestView` / `HelpView`; Community notification is Notification's (cross-context) |
+| US-CA-01a | `HelpRequestView` |
+| US-CA-01b | `HelpRequestView` / `HelpView` |
+| US-CA-01c | `HelpRequestView` (B1 deadlines: 48 h, or 24 h before the Occasion) |
 
 - **Still open in this brief:**
   - D6 (step 5)

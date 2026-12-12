@@ -84,7 +84,7 @@ Kinds: *quantitative* and *cardinality* rules get a property test in step 6.
   - `US-CA-03 S3.E1` **Given/When** Lena tries to answer her own request about step 4 **Then** refused, not her own request
 
 #### INV-37 — added in step 3: An answer must match its request (same type, same recipe and step / ingredient)
-- **Slice / command:** B3-S02 · Provide Help · **kind:** other (B2: same ingredient; B4: same recipe if one was given)
+- **Slice / command:** B3-S02, B2-S02, B4-S02, B1-S02 · Provide Help *(step 15 reverse check of increment 4, 2026-12-12)* · **kind:** other (B2: same ingredient; B4: same recipe if one was given; B1: a Menu answers only a meal-plan request, the shared guard)
 - **Guard / outcome:** AnswerDoesNotMatchRequest
 - **Sources:** Help model 'Must be the same as request type', 'Same recipe as in request', 'Same howTo as in request', 'Same ingredientId as in request'; example added by the user 2026-10-31
   - `US-CA-03 S3.E2` **Given/When** Grandma answers Lena's step-4 request with an explanation of step 6 **Then** refused and set aside, the answer must be about step 4; the request is still open
@@ -94,19 +94,13 @@ Kinds: *quantitative* and *cardinality* rules get a property test in step 6.
 - **Guard / outcome:** TooManyPictures — 0..10 pictures; PictureLinkNotSecure (INVALID_PICTURE_LINK) — every picture is an https link *(step 3 r3, 2026-11-01, from the security review SEC-07)*; the domain compares the scheme case-insensitively (RFC 3986 §3.1), both specs are stricter at the edge (`^https://`) *(step 3 r4, 2026-11-02, reverse check of step 14)*; *(step 3 r26, 2026-11-26, from the security review SEC-24, decided by the user:)* every picture link is at most 2048 characters → PictureLinkTooLong (INVALID_PICTURE_LINK); both specs bound the link at the edge with `maxLength: 2048`
 - **Sources:** glossary v2 'Help Request contains Picture 0..10' (chosen over model v2 0..*); example added by the user 2026-10-31
   - `US-CA-03 S3.E3` **Given/When** Grandma's answer carries 11 photos **Then** refused and set aside, max 10; the request is still open
+- **Also shown by:** `US-CA-04 R3.E1` (a catastrophe photo link) *(step 15 reverse check of increment 4, 2026-12-12)*
 
 #### INV-39 — added in step 3 r5: A rejected answer is never accepted later
 - **Slice / command:** B3-S04 · Accept help (and B3-S05 · Reject help, which marks the answer) · **kind:** other
 - **Guard / outcome:** rejecting an answer marks it rejected; accepting or rejecting it again → HelpAlreadyRejected; after a rejection the request is Open again: the other answers are set aside and cannot be accepted until a new answer arrives (Answered); then any answer not rejected can be accepted *(step 3 r20, 2026-11-12, readiness gate of increment 3, O-7 from step 14 of increment 2, decided by the user)*
 - **Sources:** decision by the user at the increment 1 test list (2026-11-03), from INV-06 (a rejected answer "didn't work")
   - `US-CA-03 S3.E4` **Given/When** Lena rejected Grandma's answer ("warm water didn't help"); Grandma answers again; Lena tries to accept the first answer **Then** refused, that answer was rejected
-
-#### INV-40 — added in step 3 r31: Texts are not blank
-- **Slice / command:** B3-S01, B2-S01, B4-S01, B1-S01 · Request help; B3-S02, B2-S02, B4-S02, B1-S02 · Provide Help · **kind:** other
-- **Guard / outcome:** a request's title and description, and an answer's title and its explanation or description, contain at least one non-blank character → MISSING_FIELD (INV-40), as INV-11's required fields
-- **Sources:** security review of increment 3, observation O-1 (whitespace-only texts accepted); 2026-11-27, readiness gate of increment 4, decided by the user
-  - `US-CA-04 S1.E1` **Given/When** Lena asks for help with the title "   " **Then** refused, the title is missing
-  - `US-CA-04 S1.E2` **Given/When** Jonas answers with the explanation "  " **Then** refused, nothing saved
 
 #### Per-provider state (decision, step 3)
 Each asked provider has its own deadline. A provider's side times out alone, and the request times out when every asked provider has (US-CA-04 R9 E3, E4). The B3 examples stay valid, because both sides share the same 12 h. Answers `Q_EM_PerProviderState`.
@@ -133,7 +127,7 @@ Each asked provider has its own deadline. A provider's side times out alone, and
   - `US-CA-02 R2.E3` **Given/When** Crème fraîche and bacon **Then** two requests
 
 #### INV-12 — US-CA-02 R3: An answer can propose several substitutes, each one ingredient or a mix with amounts; accepting one closes the whole request
-- **Slice / command:** B2-S02 · Provide Help · **kind:** cardinality
+- **Slice / command:** B2-S02 · Provide Help; B3-S04 · Accept help (accepting a substitute); B2-S01 · Request help ingredients (the request whose answer is saved and found again) *(step 15 reverse check of increment 4, 2026-12-12)* · **kind:** cardinality
 - **Guard / outcome:** an answer proposes 1..* substitutes, each one ingredient or a mix with amounts; every ingredient of a substitute has a name, a blank name is refused like no substitute *(step 3 r13, 2026-11-09, step 6 of increment 2, decided by the user)*; every substitute ingredient has a name and a positive amount in a unit *(step 3 r18, 2026-11-12, step 13 of increment 2; as both specs require)*; the amount is at most 10,000, with at most 3 decimal places *(step 3 r19, 2026-11-12, step 14 of increment 2, SEC-20, decided by the user)*
 - **Sources:** map R3 (E1–E3); glossary substitutes 1..*, substitute ingredient Name/Unit/Value
   - `US-CA-02 R3.E1` **Given/When** Grandma proposes yogurt, quark, sour cream; Lena takes yogurt **Then** closed
@@ -171,7 +165,7 @@ Each asked provider has its own deadline. A provider's side times out alone, and
   - `US-CA-02 R6.E2` **Given/When** Lena cancels without a note **Then** closed
 
 #### INV-17 — US-CA-02 R7: Unanswered after 24 h: cancelled; a provider not yet asked is suggested
-- **Slice / command:** B3-S06 · Time out help request · **kind:** quantitative
+- **Slice / command:** B3-S06 · Time out help request; B2-S01 (the 24 h deadline is set), B2-S02 (an answer by the deadline counts) *(step 15 reverse check of increment 4, 2026-12-12)* · **kind:** quantitative
 - **Guard / outcome:** no answer within 24 h → timed out; suggest a provider not yet asked *(step 3 r25, 2026-11-25, step 13 of increment 3, decided by the user: as INV-26, each asked provider's side times out on its own when its deadline passes, with no event; the request times out when every asked side has — for every request type since step 7 of increment 3)*
 - **Sources:** map; red card Q1 answered at the readiness gate of increment 2 (2026-11-08): both silent → Lena is only told, nothing is offered
   - `US-CA-02 R7.E1` **Given/When** Only Community asked Mon 18:00, silent until Tue 18:00 **Then** cancelled, Grandma suggested
@@ -208,27 +202,27 @@ Each asked provider has its own deadline. A provider's side times out alone, and
   - `US-CA-04 R3.E1` **Given/When** Lena adds a photo of the burnt bottom **Then** providers see the photo
 
 #### INV-21 — US-CA-04 R4: Community members are notified of every request sent to the Community
-- **Slice / command:** policy → Notification · (Help requested published) · **kind:** other
+- **Slice / command:** policy → Notification · (Help requested published); B4-S01 (the request names the Community) *(step 15 reverse check of increment 4, 2026-12-12)* · **kind:** other
 - **Guard / outcome:** every request sent to the Community notifies Community members — cross-context policy, staleness: seconds; compensation: none (notification only); a request that asks only the Grandma Avatar notifies nobody in the Community (Q1, step 3 r20); this context's part: HelpRequestCreated names the asked providers; the notification itself is the Notification context's (planned list, other owner)
 - **Sources:** map; board 'Cook notified'; red card Q1 deferred → increment 3
   - `US-CA-04 R4.E1` **Given/When** Lena asks the Community at 18:40 **Then** the request announced at 18:40 names the Community among the asked providers, for its members to be notified *(step 3 r24, 2026-11-25, step 12 of increment 3, decided by the user: worded as INV-21's guard (r20, Q1) — notifying Jonas and Mia is the Notification context's; the graph's Ex_EM04_R4_E1 still says "Jonas and Mia notified at 18:40")*
 
 #### INV-22 — US-CA-04 R5: Accepting an answer closes the whole request
-- **Slice / command:** B3-S04 · Accept help · **kind:** other
+- **Slice / command:** B3-S04 · Accept help; B4-S02 · Provide Help (the answers accepted) *(step 15 reverse check of increment 4, 2026-12-12)* · **kind:** other
 - **Guard / outcome:** = INV-05
 - **Sources:** map
   - `US-CA-04 R5.E1` **Given/When** Grandma: "cut off the burnt part, make a fresh sauce"; Lena accepts 18:44 **Then** closed
   - `US-CA-04 R5.E2` **Given/When** Both asked; Lena accepts Jonas's answer 18:45 **Then** closed for Grandma too
 
 #### INV-23 — US-CA-04 R6: Not accepted: sent again to the same providers with a note and new deadlines
-- **Slice / command:** B3-S05 · Reject help · **kind:** quantitative
+- **Slice / command:** B3-S05 · Reject help; B4-S02 · Provide Help (the answers rejected) *(step 15 reverse check of increment 4, 2026-12-12)* · **kind:** quantitative
 - **Guard / outcome:** resend with a note; new deadline per provider: Community + 15 min, Grandma + 5 min; *(step 3 r32, 2026-11-27, readiness gate of increment 4, decided by the user:)* "the same providers" are every provider the request was sent to, also one whose side had already timed out
 - **Sources:** map
   - `US-CA-04 R6.E1` **Given/When** 18:47 Lena: "still tastes smoky" **Then** sent again to Grandma, deadline 18:52
   - `US-CA-04 R6.E2` **Given/When** Both asked, nothing accepted 18:47 **Then** Community until 19:02, Grandma until 18:52
 
 #### INV-24 — US-CA-04 R7: Notes are kept and shown on future requests
-- **Slice / command:** read model · (notes) · **kind:** other
+- **Slice / command:** read model · (notes); B4-S01 · Request help Catastrophe (the later request that shows them) *(step 15 reverse check of increment 4, 2026-12-12)* · **kind:** other
 - **Guard / outcome:** notes are shown on future catastrophe requests — as INV-07: the notes of the cook's earlier catastrophe requests with the same recipe; without a recipe nothing carries over *(step 3 r21, 2026-11-12, step 6 of increment 3, decided by the user: a catastrophe request has no dish of its own)*. *(step 3 r35, 2026-12-10, from the independent review of increment 4, M-1 and R-1, decided by the user:)* only notes of earlier requests the reader may read are shown (SEC-18, ADR0013 addition); the requester sees all of them
 - **Sources:** map
   - `US-CA-04 R7.E1` **Given/When** Next month: burnt roast chicken again, with the recipe "Roast chicken" **Then** note "still tastes smoky" shown *(step 3 r21: the recipe names the dish)*
@@ -240,7 +234,7 @@ Each asked provider has its own deadline. A provider's side times out alone, and
   - `US-CA-04 R8.E1` **Given/When** 18:50 Lena cancels: "ordered pizza" **Then** cancelled, providers see the note *(step 3 r22, 2026-11-24, step 12 of increment 3, decided by the user: "closed" corrected to "cancelled" — a cancellation ends in CANCELLED, as INV-08; the graph's Ex_EM04_R8_E1 still says "closed")*
 
 #### INV-26 — US-CA-04 R9: Unanswered: cancelled after 15 min (Community) or 5 min (Grandma); a provider not yet asked is suggested
-- **Slice / command:** B3-S06 · Time out help request · **kind:** quantitative
+- **Slice / command:** B3-S06 · Time out help request; B4-S01 (the deadlines per provider are set), B4-S02 (an answer after its side timed out is refused) *(step 15 reverse check of increment 4, 2026-12-12)* · **kind:** quantitative
 - **Guard / outcome:** deadline per provider (Community 15 min, Grandma 5 min); a provider's side times out alone — a time-out pass marks every side whose deadline has passed as timed out, with no event of its own *(step 3 r21, 2026-11-12, step 6 of increment 3, decided by the user)*; the request times out when every asked provider has; suggest a provider not yet asked
 - **Sources:** map (E3 shows per-provider state)
   - `US-CA-04 R9.E1` **Given/When** Only Community asked 18:40, silent until 18:55 **Then** cancelled, Grandma suggested
@@ -248,6 +242,14 @@ Each asked provider has its own deadline. A provider's side times out alone, and
   - `US-CA-04 R9.E3` **Given/When** Both asked, Grandma silent at 18:45 **Then** only Grandma's side cancelled, Community until 18:55
   - `US-CA-04 R9.E4` **Given/When** Both asked, both silent until 18:55 **Then** cancelled, Lena told
   - `US-CA-04 R9.E5` **Given/When** Jonas answers 18:54 **Then** Jonas's answer counts *(step 3 r23, 2026-11-24, step 12 of increment 3, decided by the user: "his answer counts" named Jonas — the same words as US-CA-03 R8.E4, whose step is the preparation request's; the graph's Ex_EM04_R9_E5 still says "answer counts")*
+
+#### INV-40 — added in step 3 r31: Texts are not blank
+- applies to every board (B1–B4); listed under B4 because its examples are US-CA-04's *(step 15 reverse check of increment 4, 2026-12-12)*
+- **Slice / command:** B3-S01, B2-S01, B4-S01, B1-S01 · Request help; B3-S02, B2-S02, B4-S02, B1-S02 · Provide Help · **kind:** other
+- **Guard / outcome:** a request's title and description, and an answer's title and its explanation or description, contain at least one non-blank character → MISSING_FIELD (INV-40), as INV-11's required fields
+- **Sources:** security review of increment 3, observation O-1 (whitespace-only texts accepted); 2026-11-27, readiness gate of increment 4, decided by the user
+  - `US-CA-04 S1.E1` **Given/When** Lena asks for help with the title "   " **Then** refused, the title is missing
+  - `US-CA-04 S1.E2` **Given/When** Jonas answers with the explanation "  " **Then** refused, nothing saved
 
 ## B1 — Help with a meal plan
 
@@ -269,7 +271,7 @@ Each asked provider has its own deadline. A provider's side times out alone, and
   - `US-CA-01 R3.E3` **Given/When** Lena's premium ends Tuesday, request open **Then** closed Tuesday, Marco told
 
 #### INV-29 — US-CA-01 R4: A Cook picks a Chef by name and can have several open requests
-- **Slice / command:** B1-S01 · Request help meal plan · **kind:** cardinality
+- **Slice / command:** B1-S01 · Request help meal plan; B1-S02 · Provide Help (only the picked Chef answers); B3-S03, B3-S04, B3-S05 (cancel, accept, reject one of several requests; the Chef asked again by name) *(step 15 reverse check of increment 4, 2026-12-12)* · **kind:** cardinality
 - **Guard / outcome:** one Chef picked by name per request; several open requests allowed; accepting one does not close the others
 - **Sources:** map; board 'Chef needs to be selected'; SADR0001 Chef exclusive; decision D2
   - `US-CA-01 R4.E1` **Given/When** Lena picks Marco **Then** only Marco receives it
@@ -282,9 +284,10 @@ Each asked provider has its own deadline. A provider's side times out alone, and
 - **Sources:** map
   - `US-CA-01 R5.E1` **Given/When** Deadline Fri 19:00 CET; Sam in New York works Thu until 18:00 local **Then** Sam is listed
   - `US-CA-01 R5.E2` **Given/When** Sam is away until Saturday **Then** Sam is not listed
+- **Also shown by:** `US-CA-01 R8.E3` (planned) *(step 15 reverse check of increment 4, 2026-12-12)*
 
 #### INV-31 — US-CA-01 R9: A new request needs at least 48 h before the Occasion
-- **Slice / command:** B1-S01 · Request help meal plan · **kind:** quantitative
+- **Slice / command:** B1-S01 · Request help meal plan; B3-S06 (the request is due at its deadline) *(step 15 reverse check of increment 4, 2026-12-12)* · **kind:** quantitative
 - **Guard / outcome:** OccasionTooClose — a new request needs ≥ 48 h before the Occasion
 - **Sources:** map
   - `US-CA-01 R9.E1` **Given/When** Asked Thu 19:00 for Sat 19:00 **Then** sent, deadline Fri 19:00
@@ -309,7 +312,7 @@ Each asked provider has its own deadline. A provider's side times out alone, and
   - `US-CA-01 R6.E2` **Given/When** Lena has no Grandma Menu **Then** review option not offered
 
 #### INV-34 — US-CA-01 R7: An Answer is the complete Menu; the Cook accepts, rejects or leaves it
-- **Slice / command:** B3-S04 / B3-S05 / B3-S03 · Accept help / Reject help / Cancel · **kind:** other
+- **Slice / command:** B3-S04 / B3-S05 / B3-S03 · Accept help / Reject help / Cancel; B3-S06 (an answered Menu never times out, R7.E2); B1-S02 · Provide Help (the Chef asked again answers again, R7.E3) *(step 15 reverse check of increment 4, 2026-12-12)* · **kind:** other
 - **Guard / outcome:** an Answer is the complete Menu; the Cook accepts (Closed), rejects (stays open, the Chef may answer again; may pass to another available Chef who doesn't see the first Menu) or leaves it (nothing expires once answered)
 - **Sources:** map; red card Q2 deferred → increment 4
   - `US-CA-01 R7.E1` **Given/When** Lena accepts Marco's Menu **Then** request closed
@@ -323,7 +326,7 @@ Each asked provider has its own deadline. A provider's side times out alone, and
 ### US-CA-01c
 
 #### INV-35 — US-CA-01 R8: First request times out after 48 h or 24 h before the Occasion, whichever is earlier; every reset gives 48 h
-- **Slice / command:** B3-S06 / B3-S05 · Time out help request · **kind:** quantitative
+- **Slice / command:** B3-S06 / B3-S05 · Time out help request; B1-S01 (the first deadline is set), B1-S02 (an answer by the deadline counts) *(step 15 reverse check of increment 4, 2026-12-12)* · **kind:** quantitative
 - **Guard / outcome:** first deadline = min(asked + 48 h, Occasion − 24 h); every reset gives 48 h; an answer before the deadline counts; *(step 3 r27, 2026-11-27, readiness gate of increment 4, decided by the user:)* every reset gives 48 h, at most until 24 h before the Occasion; a rejection that leaves no time before that cancels the request and the Cook is told. *(step 3 r35, 2026-12-10, from the independent review of increment 4, m-7, decided by the user:)* such a rejection asks nobody again: Help rejected shows the sides as they were, then the request is cancelled (reason NO_TIME_LEFT)
 - **Sources:** map; red card Q2 deferred → increment 4
   - `US-CA-01 R8.E1` **Given/When** Asked Mon 18:00 **Then** deadline Wed 18:00
@@ -333,6 +336,7 @@ Each asked provider has its own deadline. A provider's side times out alone, and
   - `US-CA-01 R8.E5` **Given/When** Lena takes Ana Fri 19:00 **Then** the request is cancelled — no time left; Lena is told *(step 3 r27: was "deadline Sun 19:00, note 24 h to the Occasion"; the graph's Ex_EM01_R8_E5 still says so)*
   - `US-CA-01 R8.E6` **Given/When** Marco answers Wed 17:58 **Then** answer counts, no timeout
   - `US-CA-01 R8.E7` **Given/When** Lena rejects Marco's Menu Thu 20:00, Occasion Sat 19:00 **Then** Marco's new deadline is Fri 19:00 (capped), not Sat 20:00 *(step 3 r27, new)*
+- **Also shown by:** `US-CA-01 R7.E6` (a rejection on Friday 21:00 leaves no time) *(step 15 reverse check of increment 4, 2026-12-12)*
 
 ## Open questions (red cards and graph questions)
 
