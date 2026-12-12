@@ -1,9 +1,7 @@
 package org.larder.cookingassistance.adapter.in.rest;
 
-import java.net.URI;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -25,12 +23,14 @@ import org.larder.cookingassistance.application.Page;
 import org.larder.cookingassistance.application.PreviousNote;
 import org.larder.cookingassistance.application.RequestHelpWithCatastrophe;
 import org.larder.cookingassistance.application.RequestHelpWithIngredient;
+import org.larder.cookingassistance.application.RequestHelpWithMealPlan;
 import org.larder.cookingassistance.application.RequestHelpWithPreparationStep;
 import org.larder.cookingassistance.domain.helprequest.CookId;
 import org.larder.cookingassistance.domain.helprequest.HelpProviderType;
 import org.larder.cookingassistance.domain.helprequest.HelpRequestId;
 import org.larder.cookingassistance.domain.helprequest.HowToStepId;
 import org.larder.cookingassistance.domain.helprequest.IngredientId;
+import org.larder.cookingassistance.domain.helprequest.Occasion;
 import org.larder.cookingassistance.domain.helprequest.RecipeId;
 import org.springframework.lang.Nullable;
 
@@ -70,9 +70,31 @@ final class HelpRequestMapper {
         body.getTitle(),
         body.getDescription(),
         Optional.ofNullable(body.getRecipe()).map(RecipeId::new),
-        // the spec's optional pictures array: absent means no pictures (INV-19)
-        Objects.requireNonNullElse(body.getPictures(), List.<URI>of()),
+        // INV-19: no pictures given, no pictures
+        OptionalArrays.emptyWhenAbsent(body.getPictures()),
         preferredProviders(body));
+  }
+
+  static RequestHelpWithMealPlan.Command toMealPlanCommand(Actor actor, HelpRequestCreate body) {
+    return new RequestHelpWithMealPlan.Command(
+        actor,
+        body.getTitle(),
+        body.getDescription(),
+        toOccasion(body.getOccasion()),
+        new CookId(body.getChef()),
+        Optional.ofNullable(body.getReviewOf()));
+  }
+
+  // INV-27: the Occasion as the Cook gives it, the time with the Cook's offset (decided 2026-12-02)
+  private static Occasion toOccasion(
+      org.larder.cookingassistance.adapter.in.rest.generated.model.Occasion occasion) {
+    return new Occasion(
+        occasion.getName(),
+        occasion.getDateTime(),
+        occasion.getGuests(),
+        OptionalArrays.emptyWhenAbsent(occasion.getDietaryNeeds()),
+        occasion.getBudget(),
+        occasion.getTastes());
   }
 
   private static Set<HelpProviderType> preferredProviders(HelpRequestCreate body) {
@@ -109,15 +131,31 @@ final class HelpRequestMapper {
         .nextCursor(Cursors.next(page, view -> view.id().value()));
   }
 
+  // INV-27: the Occasion as the Cook gave it, with its offset; optional fields absent
+  private static org.larder.cookingassistance.adapter.in.rest.generated.model.Occasion toContract(
+      Occasion occasion) {
+    if (occasion == null) {
+      return null;
+    }
+    return new org.larder.cookingassistance.adapter.in.rest.generated.model.Occasion(
+            occasion.dateTime(), occasion.guests())
+        .name(occasion.name())
+        .dietaryNeeds(OptionalArrays.absentWhenEmpty(occasion.dietaryNeeds()))
+        .budget(occasion.budget())
+        .tastes(occasion.tastes());
+  }
+
   static HelpRequest toResponse(HelpRequestView view, String publicBaseUrl) {
     List<AskedProvider> asked =
         view.askedProviders().stream()
             .map(
                 provider ->
                     new AskedProvider(
-                        HelpVocabulary.toContract(provider.providerType()),
-                        provider.deadline().atOffset(ZoneOffset.UTC),
-                        ProviderState.fromValue(provider.state().name())))
+                            HelpVocabulary.toContract(provider.providerType()),
+                            provider.deadline().atOffset(ZoneOffset.UTC),
+                            ProviderState.fromValue(provider.state().name()))
+                        // INV-29: the provider asked by name (a Chef), absent for the others
+                        .provider(provider.provider().map(CookId::value).orElse(null)))
             .toList();
     HelpRequest response =
         new HelpRequest(
@@ -137,6 +175,9 @@ final class HelpRequestMapper {
             .ingredientName(view.ingredientName())
             .substituteRequirements(view.substituteRequirements())
             .pictures(OptionalArrays.absentWhenEmpty(view.pictures()))
+            .chef(view.chef() == null ? null : view.chef().value())
+            .occasion(toContract(view.occasion()))
+            .reviewOf(view.reviewOf().orElse(null))
             .helpsLink(
                 Links.absolute(
                     publicBaseUrl, "/help-requests/{helpRequestId}/helps", view.id().value()));

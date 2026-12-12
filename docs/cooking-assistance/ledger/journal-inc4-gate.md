@@ -1,0 +1,11 @@
+# Journal — increment 4, readiness gate (Board B1 "Help with a meal plan", US-CA-01a/b/c)
+
+- Branch `feature/cooking-assistance-inc4-meal-plan` from main after PR #10 (b305dd1), the increment-3 ledger commit carried over (6bf5868).
+- Gate items: Example Mapping confirmed current; board × story closed; red cards Q1, Q2, course bound, Occasion location open; INV-28 (premium) and INV-30 (Chef availability) need decisions L1, L2; carried O-1, O-2, SEC-18.
+- User 2026-11-27: Q1 the Cook judges; Q2 capped at 24 h before the Occasion, no time → cancelled; courses 1..10; Occasion as fields on the request; L1 token claim + Paywall "premium ended" event; INV-30 out of increment 4; O-1 no blank texts for every type; O-2 intended; SEC-18 decided at step 5 of this increment.
+- Q2 contradicted the agreed examples R7.E6 and R8.E5 (deadlines after the Occasion); shown to the user, who chose the decision and consented to change both examples.
+- Step 3 r27–r32 drafted, shown and saved (approved).
+- Step 4 inputs (user 2026-11-27): "premium ended" contract from the graph → the graph has none (Paywall only a generic capability/deliverable; no Cook Profile → Cooking Assistance edge in the context map) → R3.E3 deferred, premium checked from the token's plan claim now (R3.E1, R3.E2); the existing boolean claim `premium` kept (my `plan` proposal was made without checking the code; user), ADR0012 addition; blank-text pattern released under the ADR0014 exception as SEC-24.
+- Step 4 r28 applied: both specs, CHANGELOG; a duplicate `Occasion.tastes` I added (the field already existed, read only up to budget) removed after the generator refused it; `\S` refused every longer text in the generated models (Bean Validation @Pattern matches the whole value) → `[\s\S]*\S[\s\S]*`; compile fix in OutboxEventMapper (no reason yet, user); fast suite 593, Spectral clean; gate: SEC-24 lines removed, eight INV-40 lines, green. Builds and the gate run outside the command sandbox (Java not found and mktemp refused inside it).
+- Step 5: L1 → ADR0012 addition (existing `premium` claim; my `plan` proposal had been made without checking CurrentActor — corrected in the spec and the CHANGELOG with the user's choice); SEC-18 → ADR0013 addition (requester and asked providers only, others 404, lists filtered).
+- User 2026-11-27: readiness gate approved; five commits.

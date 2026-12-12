@@ -195,24 +195,51 @@ class RejectHelpOperationTest {
   }
 
   @DisplayName(
-      "J8 Tom (not the requester) rejects the Help on Lena's request -> 403 NOT_REQUESTER, request stays ANSWERED -- B3-S05 US-CA-03 ADR0013 op rejectHelp")
+      "J8 Tom (a Community member who may read Lena's request to Grandma and the Community, not the requester) rejects Grandma's Help -> 403 NOT_REQUESTER, request stays ANSWERED -- B3-S05 US-CA-03 ADR0013 op rejectHelp (caller changed for SEC-26, user 2026-12-11)")
   @Test
   void onlyTheRequesterRejects() throws Exception {
-    String tomAsCook =
+    helpRequests.clear();
+    HelpRequest toBoth =
+        HelpRequests.lenaAsksAboutStep4(
+            HelpProviderType.GRANDMA_AVATAR, HelpProviderType.COMMUNITY);
+    HelpRequests.grandmaExplainsStep4(toBoth);
+    helpRequests.save(toBoth);
+    String tomAsCommunity =
         TestTokens.forCook(new CookId(UUID.fromString("0e1b9f4a-7c2d-4e8b-9a61-3f5d2c7b8e10")))
-            .roles("cook")
+            .roles("cook", "community")
             .scope("help:write")
             .bearer();
 
     mvc.perform(
             post(REJECTION_PATH)
-                .header(AUTHORIZATION, tomAsCook)
+                .header(AUTHORIZATION, tomAsCommunity)
                 .header("version", "1.0.7")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(WARM_WATER))
         .andExpect(status().isForbidden())
         .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
         .andExpect(jsonPath("$.code").value("NOT_REQUESTER"));
+
+    assertStillAnswered();
+  }
+
+  @DisplayName(
+      "J8b Tom (cook only, may not read Lena's request to Grandma) rejects Grandma's Help -> 404 NOT_FOUND as for an unknown id, request stays ANSWERED -- B3-S05 US-CA-03 SEC-18 ADR0013 op rejectHelp OWASP-API1 SEC-26")
+  @Test
+  void aCallerWhoMayNotReadTheRequestGets404() throws Exception {
+    String tomAsCook =
+        TestTokens.forCook(new CookId(UUID.fromString("0e1b9f4a-7c2d-4e8b-9a61-3f5d2c7b8e10")))
+            .roles("cook")
+            .scope("help:write")
+            .bearer();
+    mvc.perform(
+            post(REJECTION_PATH)
+                .header(AUTHORIZATION, tomAsCook)
+                .header("version", "1.0.7")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(WARM_WATER))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
 
     assertStillAnswered();
   }
@@ -329,5 +356,22 @@ class RejectHelpOperationTest {
         .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
         .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
         .andExpect(content().string(not(containsString("connection refused"))));
+  }
+
+  // increment 4: B3-S05 on a meal-plan request (US-CA-01b)
+
+  @DisplayName(
+      "a rejection with nextChef on a meal-plan request -> 501 NOT_IMPLEMENTED, request stays ANSWERED (passing on is planned with INV-30, step 6 F1) -- B3-S05 US-CA-01b op rejectHelp")
+  @Test
+  void nextChefOnAMealPlanIsStillNotImplemented() throws Exception {
+    helpRequests.clear();
+    helpRequests.save(HelpRequests.lenaAsksMarcoTuesdayAndHeAnswers());
+
+    rejectWith(
+            "{\"note\": \"Too much meat for her\", \"nextChef\": \"3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f\"}")
+        .andExpect(status().isNotImplemented())
+        .andExpect(jsonPath("$.code").value("NOT_IMPLEMENTED"));
+
+    assertStillAnswered();
   }
 }

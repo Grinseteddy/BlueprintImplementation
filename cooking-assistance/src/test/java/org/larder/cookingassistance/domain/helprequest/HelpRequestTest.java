@@ -761,6 +761,7 @@ class HelpRequestTest {
                   HELP_REQUEST_ID,
                   LENA,
                   Optional.of("an ice cube saved it"),
+                  CancellationReason.COOK,
                   List.of(
                       new AskedProvider(
                           HelpProviderType.GRANDMA_AVATAR, at("2026-11-07T06:00").instant())),
@@ -1668,5 +1669,102 @@ class HelpRequestTest {
       assertThat(request.status()).isEqualTo(HelpRequestStatus.CLOSED);
       assertThat(request.pullEvents()).isEmpty();
     }
+  }
+
+  // INV-40 — texts are not blank (increment 4, step 3 r31)
+
+  @DisplayName(
+      "a preparation-step request with the title \"   \" -> rejected with TextRequired (MISSING_FIELD, rule INV-40) naming the title, no request -- B3-S01 US-CA-03 INV-40")
+  @Test
+  void aPreparationStepTitleIsNotBlank() {
+    assertThatThrownBy(
+            () ->
+                HelpRequest.requestHelpWithPreparationStep(
+                    HELP_REQUEST_ID,
+                    LENA,
+                    "   ",
+                    "Step 4 of my Hollandaise keeps splitting",
+                    HOLLANDAISE,
+                    STEP_4,
+                    Set.of(HelpProviderType.GRANDMA_AVATAR),
+                    FRIDAY_18_00))
+        .isInstanceOfSatisfying(
+            TextRequired.class,
+            rejected -> {
+              assertThat(rejected.rule()).isEqualTo("INV-40");
+              assertThat(rejected.code()).isEqualTo("MISSING_FIELD");
+              assertThat(rejected.field()).isEqualTo("title");
+            });
+  }
+
+  @DisplayName(
+      "a preparation-step request with a blank description -> rejected with TextRequired (rule INV-40) naming the description -- B3-S01 US-CA-03 INV-40")
+  @Test
+  void aPreparationStepDescriptionIsNotBlank() {
+    assertThatThrownBy(
+            () ->
+                HelpRequest.requestHelpWithPreparationStep(
+                    HELP_REQUEST_ID,
+                    LENA,
+                    "How do I keep the sauce from splitting?",
+                    "  ",
+                    HOLLANDAISE,
+                    STEP_4,
+                    Set.of(HelpProviderType.GRANDMA_AVATAR),
+                    FRIDAY_18_00))
+        .isInstanceOfSatisfying(
+            TextRequired.class,
+            rejected -> {
+              assertThat(rejected.rule()).isEqualTo("INV-40");
+              assertThat(rejected.field()).isEqualTo("description");
+            });
+  }
+
+  @DisplayName(
+      "an explanation whose description is \"  \" -> rejected with TextRequired (rule INV-40) naming the description, no help -- B3-S02 US-CA-03 INV-40")
+  @Test
+  void anExplanationIsNotBlank() {
+    HelpRequest request = lenaAsksGrandmaAboutStep4();
+
+    assertThatThrownBy(
+            () ->
+                request.provideHelp(
+                    HELP_ID,
+                    HelpProvider.grandmaAvatar(),
+                    "Butter in a thin stream",
+                    new PreparationStepExplanation(HOLLANDAISE, STEP_4, "  ", List.of()),
+                    FRIDAY_18_10))
+        .isInstanceOfSatisfying(
+            TextRequired.class,
+            rejected -> {
+              assertThat(rejected.rule()).isEqualTo("INV-40");
+              assertThat(rejected.field()).isEqualTo("description");
+            });
+    assertThat(request.status()).isEqualTo(HelpRequestStatus.OPEN);
+    assertThat(request.helps()).isEmpty();
+  }
+
+  @DisplayName(
+      "an explanation with a blank answer title -> rejected with TextRequired (rule INV-40) naming the answer title, no help -- B3-S02 US-CA-03 INV-40")
+  @Test
+  void anExplanationAnswerTitleIsNotBlank() {
+    HelpRequest request = lenaAsksGrandmaAboutStep4();
+
+    assertThatThrownBy(
+            () ->
+                request.provideHelp(
+                    HELP_ID,
+                    HelpProvider.grandmaAvatar(),
+                    "  ",
+                    BUTTER_IN_A_THIN_STREAM,
+                    FRIDAY_18_10))
+        .isInstanceOfSatisfying(
+            TextRequired.class,
+            rejected -> {
+              assertThat(rejected.rule()).isEqualTo("INV-40");
+              assertThat(rejected.field()).isEqualTo("answerTitle");
+            });
+    assertThat(request.status()).isEqualTo(HelpRequestStatus.OPEN);
+    assertThat(request.helps()).isEmpty();
   }
 }

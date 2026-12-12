@@ -19,6 +19,8 @@ import org.larder.cookingassistance.domain.helprequest.AnswerDoesNotMatchRequest
 import org.larder.cookingassistance.domain.helprequest.CatastropheMitigation;
 import org.larder.cookingassistance.domain.helprequest.ConcurrencyConflict;
 import org.larder.cookingassistance.domain.helprequest.CookId;
+import org.larder.cookingassistance.domain.helprequest.Course;
+import org.larder.cookingassistance.domain.helprequest.CourseRecipeRequired;
 import org.larder.cookingassistance.domain.helprequest.Help;
 import org.larder.cookingassistance.domain.helprequest.HelpId;
 import org.larder.cookingassistance.domain.helprequest.HelpProvided;
@@ -29,13 +31,19 @@ import org.larder.cookingassistance.domain.helprequest.HelpRequestStatus;
 import org.larder.cookingassistance.domain.helprequest.HowToStepId;
 import org.larder.cookingassistance.domain.helprequest.IngredientId;
 import org.larder.cookingassistance.domain.helprequest.InvalidHelpRequestState;
+import org.larder.cookingassistance.domain.helprequest.Meal;
+import org.larder.cookingassistance.domain.helprequest.MenuProposal;
+import org.larder.cookingassistance.domain.helprequest.NoCourseProposed;
 import org.larder.cookingassistance.domain.helprequest.NoSubstituteProposed;
 import org.larder.cookingassistance.domain.helprequest.OwnRequest;
 import org.larder.cookingassistance.domain.helprequest.PreparationStepExplanation;
 import org.larder.cookingassistance.domain.helprequest.ProviderNotAsked;
+import org.larder.cookingassistance.domain.helprequest.RecipeId;
 import org.larder.cookingassistance.domain.helprequest.Substitute;
 import org.larder.cookingassistance.domain.helprequest.SubstituteRejectedBefore;
 import org.larder.cookingassistance.domain.helprequest.Substitutes;
+import org.larder.cookingassistance.domain.helprequest.TextRequired;
+import org.larder.cookingassistance.domain.helprequest.TooManyCourses;
 import org.larder.cookingassistance.domain.helprequest.TooManyPictures;
 import org.larder.cookingassistance.fixtures.HelpRequests;
 
@@ -193,19 +201,78 @@ class ProvideHelpTest {
   }
 
   @DisplayName(
-      "request sent only to Grandma Avatar; Jonas answers -> ProviderNotAsked passes through unchanged -- B3-S02 US-CA-03 INV-01")
+      "request sent only to the Community; Marco (chef and community member, so he may read it) answers as CHEF -> ProviderNotAsked passes through unchanged -- B3-S02 US-CA-03 INV-01 (caller changed for SEC-26, user 2026-12-11)")
   @Test
   void providerNotAskedPassesThrough() {
+    InMemoryHelpRequestRepository onlyCommunityAsked = new InMemoryHelpRequestRepository();
+    onlyCommunityAsked.save(HelpRequests.lenaAsksAboutStep4(HelpProviderType.COMMUNITY));
+    ProvideHelp provideHelp =
+        new ProvideHelp(
+            onlyCommunityAsked, () -> HelpRequests.HELP_ID.value(), HelpRequests.FRIDAY_18_10);
+    Actor marcoAsChefAndCommunity =
+        new Actor(HelpRequests.MARCO, Set.of(Role.CHEF, Role.COMMUNITY), false);
+
+    assertThatThrownBy(
+            () ->
+                provideHelp.execute(
+                    new ProvideHelp.Command(
+                        marcoAsChefAndCommunity,
+                        HelpProviderType.CHEF,
+                        HelpRequests.HELP_REQUEST_ID,
+                        "Warm the bowl",
+                        HelpRequests.BUTTER_WITH_THREE_PHOTOS)))
+        .isInstanceOf(ProviderNotAsked.class);
+    assertThat(onlyCommunityAsked.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().helps())
+        .isEmpty();
+  }
+
+  @DisplayName(
+      "request sent only to Grandma Avatar; Jonas (community, may not read it) answers -> HelpRequestNotFound, as for an unknown id; the same after Lena cancelled it (no INVALID_STATE) -- B3-S02 US-CA-03 SEC-18 ADR0013 OWASP-API1 SEC-26")
+  @Test
+  void aCallerWhoMayNotReadTheRequestFindsNoRequest() {
     InMemoryHelpRequestRepository onlyGrandmaAsked = new InMemoryHelpRequestRepository();
-    onlyGrandmaAsked.save(HelpRequests.lenaAsksAboutStep4(HelpProviderType.GRANDMA_AVATAR));
+    HelpRequest grandmaOnly = HelpRequests.lenaAsksAboutStep4(HelpProviderType.GRANDMA_AVATAR);
+    onlyGrandmaAsked.save(grandmaOnly);
     ProvideHelp provideHelp =
         new ProvideHelp(
             onlyGrandmaAsked, () -> HelpRequests.HELP_ID.value(), HelpRequests.FRIDAY_18_10);
 
     assertThatThrownBy(() -> provideHelp.execute(answerFrom(JONAS_AS_COMMUNITY)))
-        .isInstanceOf(ProviderNotAsked.class);
+        .isInstanceOf(HelpRequestNotFound.class);
+    HelpRequest cancelled = onlyGrandmaAsked.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow();
+    cancelled.cancel(Optional.empty(), HelpRequests.FRIDAY_18_10);
+    onlyGrandmaAsked.save(cancelled);
+    assertThatThrownBy(() -> provideHelp.execute(answerFrom(JONAS_AS_COMMUNITY)))
+        .isInstanceOf(HelpRequestNotFound.class);
     assertThat(onlyGrandmaAsked.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().helps())
         .isEmpty();
+  }
+
+  @DisplayName(
+      "Jonas (community) answers a request sent only to Grandma Avatar -> HelpRequestNotReadable (the request exists); an unknown id -> HelpRequestNotFound, not HelpRequestNotReadable -- B3-S02 US-CA-03 SEC-18 ADR0013 OWASP-A09 SEC-26 SEC-27")
+  @Test
+  void anUnreadableRequestIsToldApartFromAnUnknownOne() {
+    InMemoryHelpRequestRepository onlyGrandmaAsked = new InMemoryHelpRequestRepository();
+    onlyGrandmaAsked.save(HelpRequests.lenaAsksAboutStep4(HelpProviderType.GRANDMA_AVATAR));
+    ProvideHelp provideHelp =
+        new ProvideHelp(
+            onlyGrandmaAsked, () -> HelpRequests.HELP_ID.value(), HelpRequests.FRIDAY_18_10);
+    HelpRequestId unknown =
+        new HelpRequestId(UUID.fromString("00000000-0000-7000-8000-000000000009"));
+
+    assertThatThrownBy(() -> provideHelp.execute(answerFrom(JONAS_AS_COMMUNITY)))
+        .isInstanceOf(HelpRequestNotReadable.class);
+    assertThatThrownBy(
+            () ->
+                provideHelp.execute(
+                    new ProvideHelp.Command(
+                        JONAS_AS_COMMUNITY,
+                        HelpProviderType.COMMUNITY,
+                        unknown,
+                        "Warm the bowl",
+                        HelpRequests.BUTTER_WITH_THREE_PHOTOS)))
+        .isInstanceOf(HelpRequestNotFound.class)
+        .isNotInstanceOf(HelpRequestNotReadable.class);
   }
 
   @DisplayName(
@@ -331,13 +398,13 @@ class ProvideHelpTest {
   }
 
   @DisplayName(
-      "an actor with roles cook, community and chef answers stating provider type CHEF -> NotAuthorized until increment 4 builds chef answers, nothing saved -- B3-S02 US-CA-03 ADR0013")
+      "an actor without role chef (cook and community) stating provider type CHEF -> NotAuthorized before the request is loaded, nothing saved -- B1-S02 US-CA-01b ADR0013 (replaces the increment-3 placeholder, user 2026-12-04)")
   @Test
-  void chefAnswersAreNotYetAuthorized() {
-    Actor jonasAsChefToo =
-        new Actor(HelpRequests.JONAS, Set.of(Role.COOK, Role.COMMUNITY, Role.CHEF), false);
+  void chefAnswersNeedTheChefRole() {
+    Actor jonasWithoutChef =
+        new Actor(HelpRequests.JONAS, Set.of(Role.COOK, Role.COMMUNITY), false);
 
-    assertThatThrownBy(() -> useCase.execute(answerAs(jonasAsChefToo, HelpProviderType.CHEF)))
+    assertThatThrownBy(() -> useCase.execute(answerAs(jonasWithoutChef, HelpProviderType.CHEF)))
         .isInstanceOf(NotAuthorized.class);
     assertNoHelpSaved();
   }
@@ -493,6 +560,227 @@ class ProvideHelpTest {
         .isInstanceOfSatisfying(
             AnswerDoesNotMatchRequest.class,
             rejection -> assertThat(rejection.rule()).isEqualTo("INV-37"));
+    assertNoHelpSaved();
+  }
+
+  // increment 4: B1-S02 Provide a Menu (US-CA-01b), INV-40
+
+  @DisplayName(
+      "Marco (role chef) answers Lena's meal-plan request as CHEF with a 3-course Menu -> the help id from the id generator is returned; the saved Help by CHEF Marco holds the Menu; HelpProvided is saved with it -- B1-S02 US-CA-01b cmd Provide Help R2.E1")
+  @Test
+  void marcoAnswersWithAMenu() {
+    helpRequests.clear();
+    helpRequests.save(
+        HelpRequests.lenaAsksMarcoForAMenu(HelpRequests.MOTHER_IN_LAW_VISITING, Optional.empty()));
+
+    HelpId id = menuUseCase.execute(marcoProposes(THREE_COURSES));
+
+    assertThat(id).isEqualTo(HelpRequests.HELP_ID);
+    HelpRequest saved = helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow();
+    assertThat(saved.helps())
+        .singleElement()
+        .satisfies(
+            help -> {
+              assertThat(help.providerType()).isEqualTo(HelpProviderType.CHEF);
+              assertThat(help.provider()).contains(HelpRequests.MARCO);
+              assertThat(help.answer()).isEqualTo(THREE_COURSES);
+            });
+    assertThat(helpRequests.recordedEvents()).last().isInstanceOf(HelpProvided.class);
+  }
+
+  /** Thursday 21:00 CET, two hours after Lena asked Marco. */
+  static final Clock THURSDAY_21_00 =
+      Clock.offset(HelpRequests.THURSDAY_19_00, Duration.ofHours(2));
+
+  static final Actor MARCO_AS_CHEF = new Actor(HelpRequests.MARCO, Set.of(Role.CHEF), false);
+
+  static final MenuProposal THREE_COURSES =
+      new MenuProposal(
+          "Prepare the soup the day before",
+          4,
+          Meal.DINNER,
+          null,
+          List.of(
+              new Course(
+                  1,
+                  "Pumpkin soup",
+                  new RecipeId(UUID.fromString("0d6f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a31"))),
+              new Course(
+                  2,
+                  "Mushroom risotto",
+                  new RecipeId(UUID.fromString("0d6f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a32"))),
+              new Course(
+                  3,
+                  "Tiramisu",
+                  new RecipeId(UUID.fromString("0d6f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a33")))));
+
+  final ProvideHelp menuUseCase =
+      new ProvideHelp(helpRequests, () -> HelpRequests.HELP_ID.value(), THURSDAY_21_00);
+
+  static ProvideHelp.Command marcoProposes(MenuProposal menu) {
+    return new ProvideHelp.Command(
+        MARCO_AS_CHEF,
+        HelpProviderType.CHEF,
+        HelpRequests.HELP_REQUEST_ID,
+        "An Italian evening",
+        menu);
+  }
+
+  @DisplayName(
+      "Ana (role chef) answers the request Lena addressed to Marco -> HelpRequestNotFound: she may not read it, so it does not exist for her (SEC-26; INV-29 stays the domain's), nothing saved -- B1-S02 US-CA-01b INV-29 SEC-18 ADR0013 OWASP-API1 SEC-26")
+  @Test
+  void anotherChefIsNotAsked() {
+    helpRequests.clear();
+    helpRequests.save(
+        HelpRequests.lenaAsksMarcoForAMenu(HelpRequests.MOTHER_IN_LAW_VISITING, Optional.empty()));
+    Actor anaAsChef =
+        new Actor(
+            new CookId(UUID.fromString("39a7aed5-2e50-48c8-8aa6-f3afa9f03f75")),
+            Set.of(Role.CHEF),
+            false);
+
+    assertThatThrownBy(
+            () ->
+                menuUseCase.execute(
+                    new ProvideHelp.Command(
+                        anaAsChef,
+                        HelpProviderType.CHEF,
+                        HelpRequests.HELP_REQUEST_ID,
+                        "Ana's Italian evening",
+                        THREE_COURSES)))
+        .isInstanceOf(HelpRequestNotFound.class);
+    assertNoHelpSaved();
+  }
+
+  @DisplayName(
+      "a Menu with no course -> NoCourseProposed passes through unchanged (rule INV-32), no Help saved -- B1-S02 US-CA-01b INV-32")
+  @Test
+  void aMenuWithoutCourseIsRejected() {
+    helpRequests.clear();
+    helpRequests.save(
+        HelpRequests.lenaAsksMarcoForAMenu(HelpRequests.MOTHER_IN_LAW_VISITING, Optional.empty()));
+
+    assertThatThrownBy(
+            () ->
+                menuUseCase.execute(
+                    marcoProposes(new MenuProposal("Just cook", 4, Meal.DINNER, null, List.of()))))
+        .isInstanceOfSatisfying(
+            NoCourseProposed.class, rejection -> assertThat(rejection.rule()).isEqualTo("INV-32"));
+    assertNoHelpSaved();
+  }
+
+  @DisplayName(
+      "a Menu with 11 courses -> TooManyCourses passes through unchanged (rule INV-32), no Help saved -- B1-S02 US-CA-01b INV-32")
+  @Test
+  void aMenuWithElevenCoursesIsRejected() {
+    helpRequests.clear();
+    helpRequests.save(
+        HelpRequests.lenaAsksMarcoForAMenu(HelpRequests.MOTHER_IN_LAW_VISITING, Optional.empty()));
+    List<Course> elevenCourses =
+        IntStream.rangeClosed(1, 11)
+            .mapToObj(
+                step ->
+                    new Course(
+                        step,
+                        "Course " + step,
+                        new RecipeId(UUID.fromString("0d6f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a31"))))
+            .toList();
+
+    assertThatThrownBy(
+            () ->
+                menuUseCase.execute(
+                    marcoProposes(
+                        new MenuProposal("A long evening", 4, Meal.DINNER, null, elevenCourses))))
+        .isInstanceOfSatisfying(
+            TooManyCourses.class, rejection -> assertThat(rejection.rule()).isEqualTo("INV-32"));
+    assertNoHelpSaved();
+  }
+
+  @DisplayName(
+      "a course without a recipe -> CourseRecipeRequired passes through unchanged (rule INV-32), no Help saved -- B1-S02 US-CA-01b INV-32")
+  @Test
+  void aCourseWithoutRecipeIsRejected() {
+    helpRequests.clear();
+    helpRequests.save(
+        HelpRequests.lenaAsksMarcoForAMenu(HelpRequests.MOTHER_IN_LAW_VISITING, Optional.empty()));
+
+    assertThatThrownBy(
+            () ->
+                menuUseCase.execute(
+                    marcoProposes(
+                        new MenuProposal(
+                            "Simple and good",
+                            4,
+                            Meal.DINNER,
+                            null,
+                            List.of(new Course(1, "Green salad", null))))))
+        .isInstanceOfSatisfying(
+            CourseRecipeRequired.class,
+            rejection -> assertThat(rejection.rule()).isEqualTo("INV-32"));
+    assertNoHelpSaved();
+  }
+
+  @DisplayName(
+      "a Menu with a blank note -> TextRequired passes through unchanged (rule INV-40, field note), no Help saved -- B1-S02 US-CA-01b INV-40")
+  @Test
+  void aMenuWithABlankNoteIsRejected() {
+    helpRequests.clear();
+    helpRequests.save(
+        HelpRequests.lenaAsksMarcoForAMenu(HelpRequests.MOTHER_IN_LAW_VISITING, Optional.empty()));
+
+    assertThatThrownBy(
+            () ->
+                menuUseCase.execute(
+                    marcoProposes(
+                        new MenuProposal(" ", 4, Meal.DINNER, null, THREE_COURSES.courses()))))
+        .isInstanceOfSatisfying(
+            TextRequired.class,
+            rejection -> {
+              assertThat(rejection.rule()).isEqualTo("INV-40");
+              assertThat(rejection.field()).isEqualTo("note");
+            });
+    assertNoHelpSaved();
+  }
+
+  @DisplayName(
+      "Jonas answers Lena's step-4 request with a blank answer title -> TextRequired passes through unchanged (rule INV-40, field answerTitle), no Help saved -- B3-S02 US-CA-03 INV-40")
+  @Test
+  void aBlankAnswerTitleIsRejected() {
+    assertThatThrownBy(
+            () ->
+                useCase.execute(
+                    new ProvideHelp.Command(
+                        JONAS_AS_COMMUNITY,
+                        HelpProviderType.COMMUNITY,
+                        HelpRequests.HELP_REQUEST_ID,
+                        "  ",
+                        HelpRequests.BUTTER_WITH_THREE_PHOTOS)))
+        .isInstanceOfSatisfying(
+            TextRequired.class,
+            rejection -> {
+              assertThat(rejection.rule()).isEqualTo("INV-40");
+              assertThat(rejection.field()).isEqualTo("answerTitle");
+            });
+    assertNoHelpSaved();
+  }
+
+  // increment 4: planned item from step 8, moved here in step 9 (user 2026-12-07)
+
+  @DisplayName(
+      "Jonas states provider type GRANDMA_AVATAR -> NotAuthorized (code NOT_AUTHORIZED) whose message says the provider type is not admitted through the API, not 'needs role COMMUNITY' -- B3-S02 US-CA-03 ADR0013")
+  @Test
+  void grandmaOverTheApiIsRefusedWithItsReason() {
+    assertThatThrownBy(
+            () -> useCase.execute(answerAs(JONAS_AS_COMMUNITY, HelpProviderType.GRANDMA_AVATAR)))
+        .isInstanceOfSatisfying(
+            NotAuthorized.class,
+            refusal -> {
+              assertThat(refusal.code()).isEqualTo("NOT_AUTHORIZED");
+              assertThat(refusal.getMessage())
+                  .contains("GRANDMA_AVATAR")
+                  .contains("not admitted through the API")
+                  .doesNotContain("needs role");
+            });
     assertNoHelpSaved();
   }
 }

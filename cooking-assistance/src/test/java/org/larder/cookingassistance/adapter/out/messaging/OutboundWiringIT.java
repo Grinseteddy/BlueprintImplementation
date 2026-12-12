@@ -375,4 +375,51 @@ class OutboundWiringIT {
     new TimeOutDueHelpRequests(helpRequests, unitOfWork, Clock.offset(clock, elapsed), 10)
         .execute();
   }
+
+  // increment 4: B1-S01 (US-CA-01a)
+
+  @DisplayName(
+      "Lena's meal-plan request over HTTP, one relay run -> exactly one message on cooking-assistance.help-request.created with chef Marco and the occasion at 2027-03-13T19:00:00+01:00; no pending rows -- B1-S01 US-CA-01a wiring op publishHelpRequestCreated")
+  @Test
+  void aMealPlanRequestIsPublishedWithChefAndOccasion() throws Exception {
+    mvc.perform(
+            post("/help-requests")
+                .header(
+                    AUTHORIZATION,
+                    TestTokens.forCook(HelpRequests.LENA)
+                        .roles("cook")
+                        .premium(true)
+                        .scope("help:write")
+                        .bearer())
+                .header("version", "1.0.3")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "title": "Menu for my mother-in-law",
+                      "type": "MENU_PROPOSAL",
+                      "description": "She is vegetarian and loves Italian food",
+                      "preferredProvider": ["CHEF"],
+                      "chef": "%s",
+                      "occasion": {"dateTime": "2027-03-13T19:00:00+01:00", "guests": 4}
+                    }
+                    """
+                        .formatted(HelpRequests.MARCO.value())))
+        .andExpect(status().isCreated());
+
+    new OutboxRelay(jdbc, transactions, publisher, clock).runOnce();
+
+    assertThat(publisher.published())
+        .singleElement()
+        .satisfies(
+            message -> {
+              assertThat(message.channel()).isEqualTo("cooking-assistance.help-request.created");
+              JsonNode payload = json.readTree(message.payload());
+              assertThat(payload.get("chef").asText())
+                  .isEqualTo(HelpRequests.MARCO.value().toString());
+              assertThat(payload.get("occasion").get("dateTime").asText())
+                  .isEqualTo("2027-03-13T19:00:00+01:00");
+            });
+    assertNothingPending();
+  }
 }

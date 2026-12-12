@@ -7,13 +7,17 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.larder.cookingassistance.application.HelpRequestNotFound;
+import org.larder.cookingassistance.application.HelpRequestNotReadable;
 import org.larder.cookingassistance.application.NotAuthorized;
 import org.larder.cookingassistance.application.Role;
 import org.larder.cookingassistance.domain.helprequest.AnswerDoesNotMatchRequest;
@@ -23,6 +27,7 @@ import org.larder.cookingassistance.domain.helprequest.DeadlineNotPassed;
 import org.larder.cookingassistance.domain.helprequest.DomainRejection;
 import org.larder.cookingassistance.domain.helprequest.HelpAlreadyRejected;
 import org.larder.cookingassistance.domain.helprequest.HelpNotInRequest;
+import org.larder.cookingassistance.domain.helprequest.HelpRequestId;
 import org.larder.cookingassistance.domain.helprequest.HelpRequestStatus;
 import org.larder.cookingassistance.domain.helprequest.IngredientRequired;
 import org.larder.cookingassistance.domain.helprequest.InvalidHelpRequestState;
@@ -153,6 +158,48 @@ class ProblemDetailsAdviceTest {
               assertThat(line.getLevel()).isEqualTo(Level.WARN);
               assertThat(line.getFormattedMessage()).contains("403", code);
             });
+  }
+
+  @DisplayName(
+      "L5 a write on a help request the caller may not read (404) -> the same NOT_FOUND body as an unknown id and one WARN line with status and code, without the id; an unknown id -> no log line -- B3-S02 US-CA-03 ADR0013 OWASP-A09 QS-14 SEC-06 SEC-26 SEC-27")
+  @Test
+  void anUnreadableRequestIsLoggedLikeARefusal() {
+    HelpRequestId id = new HelpRequestId(UUID.fromString("0193a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b"));
+    List<ResponseEntity<Object>> answers = new ArrayList<>();
+
+    List<ILoggingEvent> unreadable =
+        adviceLogLines(() -> answers.add(handled(new HelpRequestNotReadable(id))));
+    List<ILoggingEvent> unknown =
+        adviceLogLines(() -> answers.add(handled(new HelpRequestNotFound(id))));
+
+    assertThat(answers.get(0).getStatusCode().value()).isEqualTo(404);
+    assertThat(answers.get(0).getBody()).isEqualTo(answers.get(1).getBody());
+    assertThat(unreadable)
+        .singleElement()
+        .satisfies(
+            line -> {
+              assertThat(line.getLevel()).isEqualTo(Level.WARN);
+              assertThat(line.getFormattedMessage()).isEqualTo("Refused: 404 NOT_READABLE");
+            });
+    assertThat(unknown).isEmpty();
+  }
+
+  /** The advice's answer to {@code thrown}, through the handler Spring would pick. */
+  private static ResponseEntity<Object> handled(Exception thrown) {
+    ProblemDetailsAdvice advice = new ProblemDetailsAdvice();
+    Method handler =
+        new ExceptionHandlerMethodResolver(ProblemDetailsAdvice.class).resolveMethod(thrown);
+    try {
+      Object answer =
+          handler.getParameterCount() == 0
+              ? handler.invoke(advice)
+              : handler.invoke(advice, thrown);
+      @SuppressWarnings("unchecked")
+      ResponseEntity<Object> response = (ResponseEntity<Object>) answer;
+      return response;
+    } catch (ReflectiveOperationException e) {
+      throw new IllegalStateException(e);
+    }
   }
 
   /** The advice's log lines while {@code handling} runs. */

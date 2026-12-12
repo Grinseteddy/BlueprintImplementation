@@ -1385,4 +1385,81 @@ class HelpRequestIngredientTest {
 
     assertThat(request.ingredientName()).isEqualTo("creme fraiche");
   }
+
+  // INV-40 — texts are not blank (increment 4, step 3 r31)
+
+  @DisplayName(
+      "an ingredient request with the title \"   \" -> rejected with TextRequired (MISSING_FIELD, rule INV-40) naming the title, no request -- B2-S01 US-CA-02 INV-40")
+  @Test
+  void anIngredientRequestTitleIsNotBlank() {
+    assertThatThrownBy(
+            () ->
+                HelpRequest.requestHelpWithIngredient(
+                    HelpRequests.HELP_REQUEST_ID,
+                    HelpRequests.LENA,
+                    "   ",
+                    "The shop has none",
+                    TOMATO_SOUP,
+                    CREME_FRAICHE,
+                    "creme fraiche",
+                    "200 g, not available",
+                    Set.of(HelpProviderType.COMMUNITY),
+                    MONDAY_18_00))
+        .isInstanceOfSatisfying(
+            TextRequired.class,
+            rejected -> {
+              assertThat(rejected.rule()).isEqualTo("INV-40");
+              assertThat(rejected.code()).isEqualTo("MISSING_FIELD");
+              assertThat(rejected.field()).isEqualTo("title");
+            });
+  }
+
+  @DisplayName(
+      "an ingredient request with a blank description -> rejected with TextRequired (rule INV-40) naming the description -- B2-S01 US-CA-02 INV-40")
+  @Test
+  void anIngredientRequestDescriptionIsNotBlank() {
+    assertThatThrownBy(
+            () ->
+                HelpRequest.requestHelpWithIngredient(
+                    HelpRequests.HELP_REQUEST_ID,
+                    HelpRequests.LENA,
+                    "Creme fraiche in tomato soup",
+                    "  ",
+                    TOMATO_SOUP,
+                    CREME_FRAICHE,
+                    "creme fraiche",
+                    "200 g, not available",
+                    Set.of(HelpProviderType.COMMUNITY),
+                    MONDAY_18_00))
+        .isInstanceOfSatisfying(
+            TextRequired.class,
+            rejected -> {
+              assertThat(rejected.rule()).isEqualTo("INV-40");
+              assertThat(rejected.field()).isEqualTo("description");
+            });
+  }
+
+  @DisplayName(
+      "proposed substitutes with a blank answer title -> rejected with TextRequired (rule INV-40) naming the answer title, no help -- B2-S02 US-CA-02 INV-40")
+  @Test
+  void aSubstitutesAnswerTitleIsNotBlank() {
+    HelpRequest request = lenasRequest("200 g, not available", Set.of(HelpProviderType.COMMUNITY));
+
+    assertThatThrownBy(
+            () ->
+                request.provideHelp(
+                    HelpRequests.OTHER_HELP_ID,
+                    HelpProvider.community(HelpRequests.MIA),
+                    "  ",
+                    new Substitutes(TOMATO_SOUP, List.of(QUARK)),
+                    MONDAY_19_00))
+        .isInstanceOfSatisfying(
+            TextRequired.class,
+            rejected -> {
+              assertThat(rejected.rule()).isEqualTo("INV-40");
+              assertThat(rejected.field()).isEqualTo("answerTitle");
+            });
+    assertThat(request.status()).isEqualTo(HelpRequestStatus.OPEN);
+    assertThat(request.helps()).isEmpty();
+  }
 }

@@ -1,5 +1,39 @@
 # Cook Assistance API — changelog
 
+## OpenAPI 1.0.23 and AsyncAPI 1.0.19 — 2026-12-11 (step 4 r35, from step 14 of increment 4)
+
+| Change | Why |
+|---|---|
+| `Occasion.budget` (both specs): `maximum: 100000`; the description names the 2-decimal scale, refused by the service with 422 VALIDATION_FAILED | SEC-25 (INV-27 r36): an unbounded budget was stored (1e400) and its HelpRequestCreated dead-lettered as "Infinity", so the Chef was never told. No `multipleOf`: the runtime validator (networknt 1.5.9) turns a huge number into Infinity there and answers 500 (user, 2026-12-11). Narrower for a client sending a budget above 100,000 (oasdiff: a warning on `createHelpRequest`; the published HelpRequestCreated only narrows what consumers receive) — the QS-15 gate passes without an ignore line |
+| `provideHelp`, `cancelHelpRequest`, `acceptHelp`, `rejectHelp`, `ForbiddenResponse`, `NotFoundResponse`: a caller who may not read the request gets 404 NOT_FOUND; 403 and 409 only for callers who may read it, except the 403 answered before any request is loaded: NOT_AUTHORIZED (provide help, a missing role) and INSUFFICIENT_SCOPE (a missing scope) (security re-test O-19 and its reverse check). `createHelpRequest` names the 422 VALIDATION_FAILED (INV-27) for a budget with more than 2 decimals | SEC-26 (ADR0013 addition 2026-12-11) and SEC-25; reverse check after the rework (user, 2026-12-11). Description only |
+| `version` header accepts 1.0.23 (OpenAPI) | |
+
+## OpenAPI 1.0.22 and AsyncAPI 1.0.18 — 2026-12-10 (step 4 r34, from step 13 of increment 4)
+
+| Change | Why |
+|---|---|
+| `reviewOf` (OpenAPI request and response, AsyncAPI `HelpRequestCreatedPayload`): the description says it is an https link of at most 2048 characters, refused with 422 `INVALID_PICTURE_LINK` like a picture link | INV-33 (step 3 r34, independent review M-2): the service already refused a non-https link; no document said so. Description only, no schema change — not breaking (user, 2026-12-10) |
+| AsyncAPI `HelpRejectedPayload` and its `askedProviders`: when the rejection leaves no time before the Occasion, nobody is asked again and the sides are shown as they were; `HelpRequestCancelled` (NO_TIME_LEFT) follows | INV-35, independent review m-7: the event carried a Chef asked again with a deadline already past (user, 2026-12-10). Description only |
+| OpenAPI `rejectHelp` and AsyncAPI `HelpRejected` (channel, message summary, `helpRequest`) name the INV-35 exception; OpenAPI `HelpRequest.previousNotes`: only notes of earlier requests the reader may read (SEC-18) | reverse check after the rework of the independent review of increment 4 (M-1, m-7, R-1; user, 2026-12-10). Description only |
+| `version` header accepts 1.0.22 (OpenAPI) | |
+
+## OpenAPI 1.0.21 and AsyncAPI 1.0.17 — 2026-12-09 (step 4 r33, from step 12 of increment 4)
+
+| Change | Why |
+|---|---|
+| OpenAPI: `HelpRequestCreateRequest` gets the example `mealPlan` (premium Lena asks chef Marco for a Menu for her mother-in-law's visit, Occasion Saturday 2026-11-14 19:00, 4 guests, vegetarian); `HelpCreateRequest` gets `menu` (chef Marco: pumpkin soup, mushroom risotto, tiramisu) | the example-based contract check creates and answers what the spec documents; no example carried a meal-plan request or a Menu. The request asks chef Marco, so his answer fits it. Additive |
+| AsyncAPI: `helpRequestCreated` gets `mealPlan` (chef, Occasion, Marco asked by name with his 48 h deadline), `helpProvided` gets `marcoProposesMenu`, `helpRequestCancelled` gets `noTimeLeft` (reason `NO_TIME_LEFT`, INV-35) | the schema check validates every example; none carried a chef, an Occasion, a Menu or a cancellation reason. Additive |
+| `version` header accepts 1.0.21 (OpenAPI) | |
+
+## OpenAPI 1.0.20 and AsyncAPI 1.0.16 — 2026-11-27 (step 4 r28, readiness gate of increment 4)
+
+| Change | Why |
+|---|---|
+| `pattern: '[\s\S]*\S[\s\S]*'` (at least one non-blank character; written so that a full match — Bean Validation's `@Pattern` in the generated models — and a JSON Schema search mean the same) on the request's `title` and `description` and on the answers' `answerTitle`, `PreparationStepExplanation.description`, `CatastropheMitigation.explanation`, `MenuProposal.note` — in both specs (AsyncAPI: `HelpRequestCreatedPayload`, `HelpProvidedPayload`, `GrandmaHelpProvidedPayload` and the answer schemas) | INV-40 (step 3 r31, from the security review of increment 3, O-1): whitespace-only texts were accepted. Narrower — breaking for a client sending blank texts; released under ADR0014's exception with named, path-scoped lines in `tools/contract/oasdiff-err-ignore.txt` (user, 2026-11-27) |
+| `NOT_PREMIUM` names the token claim `premium: true`; `CHEF_UNAVAILABLE` marked planned | INV-28 (L1, ADR0012 addition); INV-30 out of increment 4 (step 3 r32) |
+| `HelpRequestCancelledPayload.reason` (optional): `COOK`, `NO_TIME_LEFT`; the payload's description no longer says the requester cancelled | INV-35 (step 3 r27): a rejection that leaves no time before 24 h before the Occasion cancels the request; consumers (Notification) tell the Cook why |
+| `version` header accepts 1.0.20 (OpenAPI) | |
+
 ## OpenAPI 1.0.19 and AsyncAPI 1.0.15 — 2026-11-26 (step 4 r27, from step 14 of increment 3)
 
 | Change | Why |

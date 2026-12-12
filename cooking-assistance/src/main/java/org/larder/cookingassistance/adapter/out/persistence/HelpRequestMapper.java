@@ -40,6 +40,9 @@ final class HelpRequestMapper {
         request.ingredientName(),
         request.substituteRequirements(),
         request.pictures().stream().map(URI::toString).toList(),
+        request.chef() == null ? null : request.chef().value(),
+        request.reviewOf().map(URI::toString).orElse(null),
+        OccasionColumns.of(request.occasion()),
         request.status().name(),
         request.version(),
         request.askedProviders().stream().map(HelpRequestMapper::toRow).toList(),
@@ -64,6 +67,10 @@ final class HelpRequestMapper {
         HelpRequestStatus.valueOf(row.status()),
         row.helps().stream().map(HelpRequestMapper::toDomain).toList(),
         row.notes().stream().map(HelpRequestMapper::toDomain).toList(),
+        row.chef() == null ? null : new CookId(row.chef()),
+        // INV-27: only a meal-plan request has an Occasion
+        row.occasion() == null ? null : row.occasion().toOccasion(),
+        Optional.ofNullable(row.reviewOf()).map(URI::create),
         row.version());
   }
 
@@ -85,7 +92,10 @@ final class HelpRequestMapper {
 
   private static AskedProviderRow toRow(AskedProvider asked) {
     return new AskedProviderRow(
-        asked.providerType().name(), asked.deadline(), asked.state().name());
+        asked.providerType().name(),
+        asked.provider().map(CookId::value).orElse(null),
+        asked.deadline(),
+        asked.state().name());
   }
 
   private static HelpRow toRow(Help help) {
@@ -114,6 +124,7 @@ final class HelpRequestMapper {
   static AskedProvider toDomain(AskedProviderRow row) {
     return new AskedProvider(
         HelpProviderType.valueOf(row.providerType()),
+        Optional.ofNullable(row.provider()).map(CookId::new),
         row.deadline(),
         ProviderState.valueOf(row.state()));
   }

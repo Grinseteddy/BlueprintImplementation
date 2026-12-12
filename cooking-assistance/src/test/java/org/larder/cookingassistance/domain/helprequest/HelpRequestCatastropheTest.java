@@ -714,4 +714,101 @@ class HelpRequestCatastropheTest {
             new AskedProvider(
                 HelpProviderType.GRANDMA_AVATAR, SATURDAY_18_45, ProviderState.TIMED_OUT));
   }
+
+  // INV-40 — texts are not blank (increment 4, step 3 r31)
+
+  @DisplayName(
+      "Lena asks for help with the title \"   \" -> rejected with TextRequired (MISSING_FIELD, rule INV-40) naming the title, no request -- B4-S01 US-CA-04 INV-40 S1.E1")
+  @Test
+  void aCatastropheTitleIsNotBlank() {
+    assertThatThrownBy(
+            () ->
+                HelpRequest.requestHelpWithCatastrophe(
+                    HelpRequests.HELP_REQUEST_ID,
+                    HelpRequests.LENA,
+                    "   ",
+                    "Roast chicken burnt on the bottom, guests at 19:00",
+                    Optional.empty(),
+                    List.of(),
+                    Set.of(HelpProviderType.COMMUNITY),
+                    SATURDAY_18_40))
+        .isInstanceOfSatisfying(
+            TextRequired.class,
+            rejected -> {
+              assertThat(rejected.rule()).isEqualTo("INV-40");
+              assertThat(rejected.code()).isEqualTo("MISSING_FIELD");
+              assertThat(rejected.field()).isEqualTo("title");
+            });
+  }
+
+  @DisplayName(
+      "a catastrophe request with a blank description -> rejected with TextRequired (rule INV-40) naming the description -- B4-S01 US-CA-04 INV-40")
+  @Test
+  void aCatastropheDescriptionIsNotBlank() {
+    assertThatThrownBy(
+            () ->
+                HelpRequest.requestHelpWithCatastrophe(
+                    HelpRequests.HELP_REQUEST_ID,
+                    HelpRequests.LENA,
+                    "Roast chicken burnt",
+                    "  ",
+                    Optional.empty(),
+                    List.of(),
+                    Set.of(HelpProviderType.COMMUNITY),
+                    SATURDAY_18_40))
+        .isInstanceOfSatisfying(
+            TextRequired.class,
+            rejected -> {
+              assertThat(rejected.rule()).isEqualTo("INV-40");
+              assertThat(rejected.field()).isEqualTo("description");
+            });
+  }
+
+  @DisplayName(
+      "Jonas answers with the explanation \"  \" -> rejected with TextRequired (rule INV-40) naming the explanation, nothing saved -- B4-S02 US-CA-04 INV-40 S1.E2")
+  @Test
+  void aMitigationExplanationIsNotBlank() {
+    HelpRequest request = lenaAsks(Set.of(HelpProviderType.COMMUNITY));
+
+    assertThatThrownBy(
+            () ->
+                request.provideHelp(
+                    HelpRequests.HELP_ID,
+                    HelpProvider.community(HelpRequests.JONAS),
+                    "Jonas's rescue",
+                    new CatastropheMitigation(null, "  ", List.of()),
+                    at("2026-11-14T17:45:00Z")))
+        .isInstanceOfSatisfying(
+            TextRequired.class,
+            rejected -> {
+              assertThat(rejected.rule()).isEqualTo("INV-40");
+              assertThat(rejected.field()).isEqualTo("explanation");
+            });
+    assertThat(request.status()).isEqualTo(HelpRequestStatus.OPEN);
+    assertThat(request.helps()).isEmpty();
+  }
+
+  @DisplayName(
+      "a mitigation with a blank answer title -> rejected with TextRequired (rule INV-40) naming the answer title, nothing saved -- B4-S02 US-CA-04 INV-40")
+  @Test
+  void aMitigationAnswerTitleIsNotBlank() {
+    HelpRequest request = lenaAsks(Set.of(HelpProviderType.COMMUNITY));
+
+    assertThatThrownBy(
+            () ->
+                request.provideHelp(
+                    HelpRequests.HELP_ID,
+                    HelpProvider.community(HelpRequests.JONAS),
+                    "  ",
+                    new CatastropheMitigation(null, "Serve it with a fresh gravy", List.of()),
+                    at("2026-11-14T17:45:00Z")))
+        .isInstanceOfSatisfying(
+            TextRequired.class,
+            rejected -> {
+              assertThat(rejected.rule()).isEqualTo("INV-40");
+              assertThat(rejected.field()).isEqualTo("answerTitle");
+            });
+    assertThat(request.status()).isEqualTo(HelpRequestStatus.OPEN);
+    assertThat(request.helps()).isEmpty();
+  }
 }

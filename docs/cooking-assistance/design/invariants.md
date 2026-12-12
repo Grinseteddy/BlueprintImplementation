@@ -57,7 +57,7 @@ Kinds: *quantitative* and *cardinality* rules get a property test in step 6.
 
 #### INV-07 — US-CA-03 R6: Notes are kept and shown on future requests for the same step
 - **Slice / command:** B3-S01 (policy/read model) · Request help Preparation step · **kind:** other
-- **Guard / outcome:** notes of earlier requests on the same step are shown — across Help Request instances → read model / query, not an aggregate guard
+- **Guard / outcome:** notes of earlier requests on the same step are shown — across Help Request instances → read model / query, not an aggregate guard. *(step 3 r35, 2026-12-10, from the independent review of increment 4, M-1 and R-1, decided by the user:)* only notes of earlier requests the reader may read are shown (SEC-18, ADR0013 addition); the requester sees all of them
 - **Sources:** map; red card Q1 answered at the readiness gate of increment 1 (2026-11-02): notes are shown for the same step of the same recipe only, as R6.E1 assumes — not for the same technique. *(step 3 r10, 2026-11-08, from the security review SEC-14, decided by the user:)* the 10 most recent notes are shown, oldest first
   - `US-CA-03 R6.E1` **Given/When** Next month Lena asks about step 4 again **Then** note "warm water didn't help" shown
 
@@ -100,6 +100,13 @@ Kinds: *quantitative* and *cardinality* rules get a property test in step 6.
 - **Guard / outcome:** rejecting an answer marks it rejected; accepting or rejecting it again → HelpAlreadyRejected; after a rejection the request is Open again: the other answers are set aside and cannot be accepted until a new answer arrives (Answered); then any answer not rejected can be accepted *(step 3 r20, 2026-11-12, readiness gate of increment 3, O-7 from step 14 of increment 2, decided by the user)*
 - **Sources:** decision by the user at the increment 1 test list (2026-11-03), from INV-06 (a rejected answer "didn't work")
   - `US-CA-03 S3.E4` **Given/When** Lena rejected Grandma's answer ("warm water didn't help"); Grandma answers again; Lena tries to accept the first answer **Then** refused, that answer was rejected
+
+#### INV-40 — added in step 3 r31: Texts are not blank
+- **Slice / command:** B3-S01, B2-S01, B4-S01, B1-S01 · Request help; B3-S02, B2-S02, B4-S02, B1-S02 · Provide Help · **kind:** other
+- **Guard / outcome:** a request's title and description, and an answer's title and its explanation or description, contain at least one non-blank character → MISSING_FIELD (INV-40), as INV-11's required fields
+- **Sources:** security review of increment 3, observation O-1 (whitespace-only texts accepted); 2026-11-27, readiness gate of increment 4, decided by the user
+  - `US-CA-04 S1.E1` **Given/When** Lena asks for help with the title "   " **Then** refused, the title is missing
+  - `US-CA-04 S1.E2` **Given/When** Jonas answers with the explanation "  " **Then** refused, nothing saved
 
 #### Per-provider state (decision, step 3)
 Each asked provider has its own deadline. A provider's side times out alone, and the request times out when every asked provider has (US-CA-04 R9 E3, E4). The B3 examples stay valid, because both sides share the same 12 h. Answers `Q_EM_PerProviderState`.
@@ -150,7 +157,7 @@ Each asked provider has its own deadline. A provider's side times out alone, and
 
 #### INV-15 — US-CA-02 R5: Rejected substitutes are kept as notes and not proposed again, now or later
 - **Slice / command:** B2-S02 / B3-S05 · Provide Help · **kind:** other
-- **Guard / outcome:** rejected substitutes are kept as notes and are not proposed again in this request (guard) nor later (read model across requests: the notes of the cook's earlier requests about an ingredient of the same name, in any recipe; *step 3 r15*). The same substitute = the same set of ingredient names, whatever the amounts, letter case or outer spaces; *(step 3 r14, 2026-11-09, step 9 of increment 2, decided by the user: a repeat from the Grandma Avatar is acknowledged and ignored, not dead-lettered; REST callers get the refusal)* every substitute of a rejected Help counts as rejected; a mix that contains a rejected ingredient is a new substitute (S3). Later requests show the note and do not refuse the answer (S4) *(step 3 r12, 2026-11-08, test list of increment 2, decided by the user)*
+- **Guard / outcome:** rejected substitutes are kept as notes and are not proposed again in this request (guard) nor later (read model across requests: the notes of the cook's earlier requests about an ingredient of the same name, in any recipe; *step 3 r15*). The same substitute = the same set of ingredient names, whatever the amounts, letter case or outer spaces; *(step 3 r14, 2026-11-09, step 9 of increment 2, decided by the user: a repeat from the Grandma Avatar is acknowledged and ignored, not dead-lettered; REST callers get the refusal)* every substitute of a rejected Help counts as rejected; a mix that contains a rejected ingredient is a new substitute (S3). Later requests show the note and do not refuse the answer (S4) *(step 3 r12, 2026-11-08, test list of increment 2, decided by the user)*. *(step 3 r35, 2026-12-10, from the independent review of increment 4, M-1 and R-1, decided by the user:)* only notes of earlier requests the reader may read are shown (SEC-18, ADR0013 addition); the requester sees all of them
 - **Sources:** map
   - `US-CA-02 R5.E1` **Given/When** Lena rejects mascarpone, too heavy **Then** note "mascarpone – too heavy"
   - `US-CA-02 R5.E2` **Given/When** Request sent again **Then** Community sees note, no mascarpone
@@ -215,14 +222,14 @@ Each asked provider has its own deadline. A provider's side times out alone, and
 
 #### INV-23 — US-CA-04 R6: Not accepted: sent again to the same providers with a note and new deadlines
 - **Slice / command:** B3-S05 · Reject help · **kind:** quantitative
-- **Guard / outcome:** resend with a note; new deadline per provider: Community + 15 min, Grandma + 5 min
+- **Guard / outcome:** resend with a note; new deadline per provider: Community + 15 min, Grandma + 5 min; *(step 3 r32, 2026-11-27, readiness gate of increment 4, decided by the user:)* "the same providers" are every provider the request was sent to, also one whose side had already timed out
 - **Sources:** map
   - `US-CA-04 R6.E1` **Given/When** 18:47 Lena: "still tastes smoky" **Then** sent again to Grandma, deadline 18:52
   - `US-CA-04 R6.E2` **Given/When** Both asked, nothing accepted 18:47 **Then** Community until 19:02, Grandma until 18:52
 
 #### INV-24 — US-CA-04 R7: Notes are kept and shown on future requests
 - **Slice / command:** read model · (notes) · **kind:** other
-- **Guard / outcome:** notes are shown on future catastrophe requests — as INV-07: the notes of the cook's earlier catastrophe requests with the same recipe; without a recipe nothing carries over *(step 3 r21, 2026-11-12, step 6 of increment 3, decided by the user: a catastrophe request has no dish of its own)*
+- **Guard / outcome:** notes are shown on future catastrophe requests — as INV-07: the notes of the cook's earlier catastrophe requests with the same recipe; without a recipe nothing carries over *(step 3 r21, 2026-11-12, step 6 of increment 3, decided by the user: a catastrophe request has no dish of its own)*. *(step 3 r35, 2026-12-10, from the independent review of increment 4, M-1 and R-1, decided by the user:)* only notes of earlier requests the reader may read are shown (SEC-18, ADR0013 addition); the requester sees all of them
 - **Sources:** map
   - `US-CA-04 R7.E1` **Given/When** Next month: burnt roast chicken again, with the recipe "Roast chicken" **Then** note "still tastes smoky" shown *(step 3 r21: the recipe names the dish)*
 
@@ -248,7 +255,7 @@ Each asked provider has its own deadline. A provider's side times out alone, and
 
 #### INV-27 — US-CA-01 R1: A request covers exactly one Occasion
 - **Slice / command:** B1-S01 · Request help meal plan · **kind:** cardinality
-- **Guard / outcome:** exactly one Occasion (date, guests, dietary needs, budget, tastes)
+- **Guard / outcome:** exactly one Occasion (date, guests, dietary needs, budget, tastes); *(step 3 r30, 2026-11-27, readiness gate of increment 4, decided by the user:)* the Occasion is part of the request: its name, date and time with its time zone, number of guests, dietary needs, budget and tastes as given by the Cook — nothing is read from another context. *(step 3 r36, 2026-12-11, from the security review of increment 4, SEC-25, decided by the user:)* the budget, when given, is an amount in euro from 0 to 100,000 with at most 2 decimals; any other is refused
 - **Sources:** map
   - `US-CA-01 R1.E1` **Given/When** Lena asks Marco for a Menu for "Mother-in-law visiting", Sat 19:00, 4 guests, vegetarian, 60 € **Then** Marco gets the Occasion, no courses
   - `US-CA-01 R1.E2` **Given/When** Lena needs Menus for Saturday dinner and Sunday lunch **Then** two separate requests
@@ -271,7 +278,7 @@ Each asked provider has its own deadline. A provider's side times out alone, and
 
 #### INV-30 — US-CA-01 R5: Only Chefs who can answer in time can be selected, in their own time zone
 - **Slice / command:** B1-S01 · Request help meal plan · **kind:** other
-- **Guard / outcome:** ChefUnavailable — only Chefs who can answer before the deadline, in their own time zone (needs Chef availability: cross-context)
+- **Guard / outcome:** ChefUnavailable — only Chefs who can answer before the deadline, in their own time zone (needs Chef availability: cross-context); *(step 3 r32, 2026-11-27, readiness gate of increment 4, decided by the user:)* taken out of increment 4 — no Chef calendar contract yet; planned until one exists
 - **Sources:** map
   - `US-CA-01 R5.E1` **Given/When** Deadline Fri 19:00 CET; Sam in New York works Thu until 18:00 local **Then** Sam is listed
   - `US-CA-01 R5.E2` **Given/When** Sam is away until Saturday **Then** Sam is not listed
@@ -287,15 +294,16 @@ Each asked provider has its own deadline. A provider's side times out alone, and
 
 #### INV-32 — US-CA-01 R2: The Chef proposes the courses and a recipe for each; Chefs never handle substitutions
 - **Slice / command:** B1-S02 · Provide Help · **kind:** cardinality
-- **Guard / outcome:** the Chef proposes the courses and a recipe for each (1..n courses; glossary 1..10 — upper bound unconfirmed); Chefs never handle substitutions
+- **Guard / outcome:** the Chef proposes the courses and a recipe for each (1..10 courses, glossary *(step 3 r29, 2026-11-27, readiness gate of increment 4, decided by the user)*); Chefs never handle substitutions; *(step 3 r28, 2026-11-27, readiness gate of increment 4, decided by the user:)* the Chef is told the Occasion's dietary needs and budget; the service does not check the Menu against them — the Cook judges by accepting or rejecting (INV-34)
 - **Sources:** map; glossary course 1..10; red card Q1 deferred → increment 4
   - `US-CA-01 R2.E1` **Given/When** Marco proposes starter, main and dessert **Then** 3 courses, 3 recipes
   - `US-CA-01 R2.E2` **Given/When** Marco proposes main and dessert only **Then** valid 2-course Menu
   - `US-CA-01 R2.E3` **Given/When** Lena asks Marco for a crème fraîche substitute **Then** nothing goes to Marco; separate request to Community or Grandma Avatar
+  - `US-CA-01 R2.E4` **Given/When** Marco proposes 11 courses **Then** refused, a Menu has at most 10 courses *(step 3 r29, new)*
 
 #### INV-33 — US-CA-01 R6: A Chef can review any Menu from the Grandma Avatar
 - **Slice / command:** B1-S01 · Request help meal plan · **kind:** other
-- **Guard / outcome:** a Chef can review any Menu from the Grandma Avatar (Grandma's Menu attached); no Grandma Menu → no review option
+- **Guard / outcome:** a Chef can review any Menu from the Grandma Avatar (Grandma's Menu attached); no Grandma Menu → no review option. *(step 3 r34, 2026-12-10, from the independent review of increment 4, M-2, decided by the user:)* the link to Grandma's Menu (`reviewOf`) is an https link of at most 2048 characters, refused like a picture link (INV-38: 422 `INVALID_PICTURE_LINK`)
 - **Sources:** map; board 'Chef can review a dinner plan of Grandma Avartar'
   - `US-CA-01 R6.E1` **Given/When** Grandma proposed "Lasagne and salad"; Lena asks Marco to review **Then** Marco gets it with Grandma's Menu attached
   - `US-CA-01 R6.E2` **Given/When** Lena has no Grandma Menu **Then** review option not offered
@@ -309,21 +317,22 @@ Each asked provider has its own deadline. A provider's side times out alone, and
   - `US-CA-01 R7.E3` **Given/When** Lena rejects Wed 18:00 **Then** stays open; Marco may answer again until Fri 18:00
   - `US-CA-01 R7.E4` **Given/When** Lena rejects and passes it to Ana **Then** Ana gets it, doesn't see Marco's Menu
   - `US-CA-01 R7.E5` **Given/When** Lena tries to pass it to Sam, away next week **Then** Sam not offered
-  - `US-CA-01 R7.E6` **Given/When** Lena rejects Fri 21:00, Occasion Sat 19:00 **Then** deadline Sun 21:00, note "22 h to the Occasion"
+  - `US-CA-01 R7.E6` **Given/When** Lena rejects Fri 21:00, Occasion Sat 19:00 **Then** the request is cancelled — no time left before the Occasion; Lena is told *(step 3 r27: was "deadline Sun 21:00, note 22 h to the Occasion"; the graph's Ex_EM01_R7_E6 still says so)*
   - `US-CA-01 R7.E7` **Given/When** Lena cancels before any answer **Then** withdrawn, Marco told
 
 ### US-CA-01c
 
 #### INV-35 — US-CA-01 R8: First request times out after 48 h or 24 h before the Occasion, whichever is earlier; every reset gives 48 h
 - **Slice / command:** B3-S06 / B3-S05 · Time out help request · **kind:** quantitative
-- **Guard / outcome:** first deadline = min(asked + 48 h, Occasion − 24 h); every reset gives 48 h; an answer before the deadline counts
+- **Guard / outcome:** first deadline = min(asked + 48 h, Occasion − 24 h); every reset gives 48 h; an answer before the deadline counts; *(step 3 r27, 2026-11-27, readiness gate of increment 4, decided by the user:)* every reset gives 48 h, at most until 24 h before the Occasion; a rejection that leaves no time before that cancels the request and the Cook is told. *(step 3 r35, 2026-12-10, from the independent review of increment 4, m-7, decided by the user:)* such a rejection asks nobody again: Help rejected shows the sides as they were, then the request is cancelled (reason NO_TIME_LEFT)
 - **Sources:** map; red card Q2 deferred → increment 4
   - `US-CA-01 R8.E1` **Given/When** Asked Mon 18:00 **Then** deadline Wed 18:00
   - `US-CA-01 R8.E2` **Given/When** Asked Thu 10:00 **Then** deadline Fri 19:00
   - `US-CA-01 R8.E3` **Given/When** Marco silent until Wed 18:00 **Then** times out, Ana suggested
   - `US-CA-01 R8.E4` **Given/When** Lena takes Ana Wed 18:00 **Then** Ana's deadline Fri 18:00
-  - `US-CA-01 R8.E5` **Given/When** Lena takes Ana Fri 19:00 **Then** deadline Sun 19:00, note "24 h to the Occasion"
+  - `US-CA-01 R8.E5` **Given/When** Lena takes Ana Fri 19:00 **Then** the request is cancelled — no time left; Lena is told *(step 3 r27: was "deadline Sun 19:00, note 24 h to the Occasion"; the graph's Ex_EM01_R8_E5 still says so)*
   - `US-CA-01 R8.E6` **Given/When** Marco answers Wed 17:58 **Then** answer counts, no timeout
+  - `US-CA-01 R8.E7` **Given/When** Lena rejects Marco's Menu Thu 20:00, Occasion Sat 19:00 **Then** Marco's new deadline is Fri 19:00 (capped), not Sat 20:00 *(step 3 r27, new)*
 
 ## Open questions (red cards and graph questions)
 
@@ -333,10 +342,10 @@ Each asked provider has its own deadline. A provider's side times out alone, and
 | US-CA-02 Q1 | If both providers stay silent, should Lena be offered anything? | INV-17 | answered: no, she is only told; the request stays as it is *(step 3 r11, 2026-11-08, readiness gate of increment 2, decided by the user)* |
 | B2 pictures | May an ingredient request or answer carry pictures? (map silent) | INV-11/12 | answered: no, neither *(step 3 r11, 2026-11-08, readiness gate of increment 2, decided by the user)* |
 | US-CA-04 Q1 | Is the Community also notified when only Grandma was asked? | INV-21 | answered: no — only a request that asks the Community notifies its members *(step 3 r20, 2026-11-12, readiness gate of increment 3, decided by the user)* |
-| US-CA-01 Q1 | Must the Chef's Menu respect the Occasion's dietary needs and budget? | INV-32 | increment 4 |
-| US-CA-01 Q2 | May a reset push the deadline past the Occasion? | INV-34, INV-35 | increment 4 |
-| Course bound | Menu course 1..10 (glossary) — upper bound unconfirmed by the map | INV-32 | increment 4 (example needed) |
-| Q_EM_OccasionInHelpRequest | Where does the Occasion live on a Menu help request? | INV-27 | increment 4 |
+| US-CA-01 Q1 | Must the Chef's Menu respect the Occasion's dietary needs and budget? | INV-32 | answered: no check — the Chef is told, the Cook judges *(step 3 r28, 2026-11-27, readiness gate of increment 4, decided by the user)* |
+| US-CA-01 Q2 | May a reset push the deadline past the Occasion? | INV-34, INV-35 | answered: no — at most 24 h before it; no time left cancels *(step 3 r27, 2026-11-27, readiness gate of increment 4, decided by the user)* |
+| Course bound | Menu course 1..10 (glossary) — upper bound unconfirmed by the map | INV-32 | answered: 1..10, example R2.E4 *(step 3 r29, 2026-11-27, readiness gate of increment 4, decided by the user)* |
+| Q_EM_OccasionInHelpRequest | Where does the Occasion live on a Menu help request? | INV-27 | answered: fields on the request *(step 3 r30, 2026-11-27, readiness gate of increment 4, decided by the user)* |
 | Q_EM_RejectVsCancelWords | closed / cancelled / withdrawn / times out | — | answered by step 2: Closed (accepted), Cancelled (cancel or timeout; event Help request timed out). The maps' "closed" after cancelling = status Cancelled |
 | Q_EM_PicturesPerType | Which kinds of request may carry pictures? | INV-03, 20, 38 | answered: B3 no, B4 yes (≤ 10), B1 not stated, B2 no (above) |
 | Known substitute ingredient | A substitute should reference a known ingredient (user, 2026-11-09). Today it is a free-text name and references are kept as given (D6, L3); needs an ingredient reference in the contract and a way to read the Recipe Catalog | INV-12 | the increment that integrates the Recipe Catalog |

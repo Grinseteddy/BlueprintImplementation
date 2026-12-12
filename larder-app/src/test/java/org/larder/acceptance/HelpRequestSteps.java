@@ -183,9 +183,10 @@ public class HelpRequestSteps {
     assertThat(lastResponse.getStatusCode().value()).isEqualTo(200);
   }
 
+  /** Lena reads her request (SEC-18: the requester reads it; reader changed in step 11, inc 4). */
   private JsonNode readRequest(String helpRequestId) {
     ResponseEntity<String> read =
-        driver.get("/help-requests/" + helpRequestId, HelpRequests.JONAS, "cook,community");
+        driver.get("/help-requests/" + helpRequestId, HelpRequests.LENA, "cook");
     assertThat(read.getStatusCode().value()).isEqualTo(200);
     return driver.json(read);
   }

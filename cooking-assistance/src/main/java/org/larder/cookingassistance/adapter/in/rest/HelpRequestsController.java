@@ -9,6 +9,7 @@ import org.larder.cookingassistance.adapter.in.rest.generated.model.HelpRequestL
 import org.larder.cookingassistance.adapter.in.rest.generated.model.HelpRequestPage;
 import org.larder.cookingassistance.adapter.in.rest.generated.model.HelpRequestStatus;
 import org.larder.cookingassistance.adapter.in.rest.generated.model.HelpType;
+import org.larder.cookingassistance.application.Actor;
 import org.larder.cookingassistance.application.CancelHelpRequest;
 import org.larder.cookingassistance.application.HelpRequestNotFound;
 import org.larder.cookingassistance.application.HelpRequestQueries;
@@ -16,6 +17,7 @@ import org.larder.cookingassistance.application.HelpRequestView;
 import org.larder.cookingassistance.application.Page;
 import org.larder.cookingassistance.application.RequestHelpWithCatastrophe;
 import org.larder.cookingassistance.application.RequestHelpWithIngredient;
+import org.larder.cookingassistance.application.RequestHelpWithMealPlan;
 import org.larder.cookingassistance.application.RequestHelpWithPreparationStep;
 import org.larder.cookingassistance.domain.helprequest.HelpRequestId;
 import org.springframework.http.HttpStatus;
@@ -29,6 +31,7 @@ class HelpRequestsController implements HelpRequestsApi {
   private final RequestHelpWithPreparationStep requestHelpWithPreparationStep;
   private final RequestHelpWithIngredient requestHelpWithIngredient;
   private final RequestHelpWithCatastrophe requestHelpWithCatastrophe;
+  private final RequestHelpWithMealPlan requestHelpWithMealPlan;
   private final CancelHelpRequest cancelHelpRequest;
   private final HelpRequestQueries queries;
   private final String publicBaseUrl;
@@ -37,34 +40,39 @@ class HelpRequestsController implements HelpRequestsApi {
       RequestHelpWithPreparationStep requestHelpWithPreparationStep,
       RequestHelpWithIngredient requestHelpWithIngredient,
       RequestHelpWithCatastrophe requestHelpWithCatastrophe,
+      RequestHelpWithMealPlan requestHelpWithMealPlan,
       CancelHelpRequest cancelHelpRequest,
       HelpRequestQueries queries,
       @PublicBaseUrl String publicBaseUrl) {
     this.requestHelpWithPreparationStep = requestHelpWithPreparationStep;
     this.requestHelpWithIngredient = requestHelpWithIngredient;
     this.requestHelpWithCatastrophe = requestHelpWithCatastrophe;
+    this.requestHelpWithMealPlan = requestHelpWithMealPlan;
     this.cancelHelpRequest = cancelHelpRequest;
     this.queries = queries;
     this.publicBaseUrl = publicBaseUrl;
   }
 
   // op: createHelpRequest (cooking-assistance.openapi.yaml) · cmd: Request help Preparation step,
-  // Request help ingredients, Request help Catastrophe
+  // Request help ingredients, Request help Catastrophe, Request help meal plan
   @Override
   public ResponseEntity<HelpRequestLink> createHelpRequest(
       String version, HelpRequestCreate helpRequestCreate) {
+    Actor actor = CurrentActor.get();
     HelpRequestId id =
         switch (helpRequestCreate.getType()) {
           case PREPARATION_STEP_EXPLANATION ->
               requestHelpWithPreparationStep.execute(
-                  HelpRequestMapper.toPreparationStepCommand(
-                      CurrentActor.get(), helpRequestCreate));
+                  HelpRequestMapper.toPreparationStepCommand(actor, helpRequestCreate));
           case INGREDIENT_SUBSTITUTE ->
               requestHelpWithIngredient.execute(
-                  HelpRequestMapper.toIngredientCommand(CurrentActor.get(), helpRequestCreate));
+                  HelpRequestMapper.toIngredientCommand(actor, helpRequestCreate));
           case STEPS_TO_MITIGATE_CATASTROPHE ->
               requestHelpWithCatastrophe.execute(
-                  HelpRequestMapper.toCatastropheCommand(CurrentActor.get(), helpRequestCreate));
+                  HelpRequestMapper.toCatastropheCommand(actor, helpRequestCreate));
+          case MENU_PROPOSAL ->
+              requestHelpWithMealPlan.execute(
+                  HelpRequestMapper.toMealPlanCommand(actor, helpRequestCreate));
           default -> throw new NotImplemented("createHelpRequest " + helpRequestCreate.getType());
         };
     return ResponseEntity.status(HttpStatus.CREATED)
@@ -78,7 +86,8 @@ class HelpRequestsController implements HelpRequestsApi {
     HelpRequestId id = new HelpRequestId(helpRequestId);
     return ResponseEntity.ok(
         HelpRequestMapper.toResponse(
-            queries.byId(id).orElseThrow(() -> new HelpRequestNotFound(id)), publicBaseUrl));
+            queries.byId(id, CurrentActor.get()).orElseThrow(() -> new HelpRequestNotFound(id)),
+            publicBaseUrl));
   }
 
   // op: cancelHelpRequest (cooking-assistance.openapi.yaml) · cmd: Cancel help request
@@ -104,7 +113,8 @@ class HelpRequestsController implements HelpRequestsApi {
         queries.list(
             HelpRequestMapper.toFilter(requester, status, type),
             limit,
-            Cursors.after(cursor).map(HelpRequestId::new));
+            Cursors.after(cursor).map(HelpRequestId::new),
+            CurrentActor.get());
     return ResponseEntity.ok(HelpRequestMapper.toPage(page, publicBaseUrl));
   }
 }

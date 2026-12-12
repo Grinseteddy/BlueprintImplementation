@@ -9,11 +9,11 @@
 #
 # oasdiff-err-ignore.txt: breaking changes decided as exceptions (ADR0014 addition, step 14 of
 # increment 2), one line per operation and property, each matching exactly one oasdiff error.
-# SEC-24 (increment 3): picture and image links get maxLength 2048 (provideHelp's images through the
-# shared Pictures schema; the images of Grandma's message). Once the change is on main the base
-# carries it and the lines match nothing; remove them with the next change (as SEC-20's were).
-# createHelpRequest's pictures get the same bound; oasdiff reports it only as a warning (it compares
-# the allOf branches one at a time), and the gate fails on errors only, so it needs no line.
+# INV-40 (increment 4, step 4 r28): the answer texts get a non-blank pattern (provideHelp's answerTitle
+# and the three answer texts; the same in Grandma's message). Once the change is on main the base carries it
+# and the lines match nothing; remove them with the next change (as the SEC-20 and SEC-24 lines were).
+# createHelpRequest's title and description get the same pattern; oasdiff reports them only as warnings (it
+# compares the allOf branches one at a time), and the gate fails on errors only, so they need no line.
 set -euo pipefail
 
 base_ref="$1"

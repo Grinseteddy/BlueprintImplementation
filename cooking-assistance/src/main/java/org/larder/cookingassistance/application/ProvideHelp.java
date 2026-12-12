@@ -9,8 +9,9 @@ import org.larder.cookingassistance.domain.helprequest.HelpRequest;
 import org.larder.cookingassistance.domain.helprequest.HelpRequestId;
 import org.larder.cookingassistance.domain.helprequest.HelpRequestRepository;
 
-// cmd: Provide Help · agg: Help Request · slice: B3-S02/B2-S02, story: US-CA-03/US-CA-02
-/** Use case: a Community member answers a help request through the REST API. */
+// cmd: Provide Help · agg: Help Request · slice: B3-S02/B2-S02/B1-S02, story:
+// US-CA-03/US-CA-02/US-CA-01b
+/** Use case: a Community member or a Chef answers a help request through the REST API. */
 public class ProvideHelp {
 
   private final HelpRequestRepository helpRequests;
@@ -24,34 +25,35 @@ public class ProvideHelp {
   }
 
   public HelpId execute(Command command) {
-    admitCommunityAnswer(command);
+    HelpProvider provider = admittedProvider(command);
     // ADR0010: another writer saved first — reload and retry once
-    return RetryOnConflict.once(() -> provideHelpOnce(command));
+    return RetryOnConflict.once(() -> provideHelpOnce(command, provider));
   }
 
   /** ADR0013, deny by default: decided before the help request is loaded. */
-  private static void admitCommunityAnswer(Command command) {
-    // ADR0013: through the API only the provider type COMMUNITY answers; chef answers come in
-    // increment 4
-    if (command.providerType() != HelpProviderType.COMMUNITY) {
-      throw new NotAuthorized("Provide Help as " + command.providerType(), Role.COMMUNITY);
-    }
-    // ADR0013: only Community members answer through the API
-    command.actor().require(Role.COMMUNITY, "Provide Help");
+  private static HelpProvider admittedProvider(Command command) {
+    return switch (command.providerType()) {
+      // ADR0013: only Community members answer as COMMUNITY
+      case COMMUNITY -> {
+        command.actor().require(Role.COMMUNITY, "Provide Help");
+        yield HelpProvider.community(command.actor().id());
+      }
+      // ADR0013: only chefs answer as CHEF; INV-29 (the Chef picked) is the domain's
+      case CHEF -> {
+        command.actor().require(Role.CHEF, "Provide Help as CHEF");
+        yield HelpProvider.chef(command.actor().id());
+      }
+      // ADR0013: the Grandma Avatar answers through the broker only
+      default ->
+          throw NotAuthorized.providerTypeNotAdmitted("Provide Help as " + command.providerType());
+    };
   }
 
-  private HelpId provideHelpOnce(Command command) {
+  private HelpId provideHelpOnce(Command command, HelpProvider provider) {
     HelpRequest request =
-        helpRequests
-            .findById(command.helpRequestId())
-            .orElseThrow(() -> new HelpRequestNotFound(command.helpRequestId()));
+        ReadableHelpRequests.load(helpRequests, command.helpRequestId(), command.actor());
     HelpId helpId = new HelpId(ids.next());
-    request.provideHelp(
-        helpId,
-        HelpProvider.community(command.actor().id()),
-        command.answerTitle(),
-        command.answer(),
-        clock);
+    request.provideHelp(helpId, provider, command.answerTitle(), command.answer(), clock);
     helpRequests.save(request);
     return helpId;
   }

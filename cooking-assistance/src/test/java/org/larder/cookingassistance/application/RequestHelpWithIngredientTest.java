@@ -20,6 +20,7 @@ import org.larder.cookingassistance.domain.helprequest.NoHelpProviderChosen;
 import org.larder.cookingassistance.domain.helprequest.RecipeId;
 import org.larder.cookingassistance.domain.helprequest.RecipeRequired;
 import org.larder.cookingassistance.domain.helprequest.SubstituteRequirementsRequired;
+import org.larder.cookingassistance.domain.helprequest.TextRequired;
 import org.larder.cookingassistance.fixtures.HelpRequests;
 
 /**
@@ -237,6 +238,33 @@ class RequestHelpWithIngredientTest {
         .isInstanceOfSatisfying(
             IngredientNameRequired.class,
             rejection -> assertThat(rejection.rule()).isEqualTo("INV-11"));
+    assertNothingSaved();
+  }
+
+  // increment 4: INV-40 for every kind of request
+
+  @DisplayName(
+      "a blank description -> TextRequired passes through unchanged (rule INV-40, field description), nothing saved -- B2-S01 US-CA-02 INV-40")
+  @Test
+  void aBlankDescriptionIsRejected() {
+    RequestHelpWithIngredient.Command blankDescription =
+        new RequestHelpWithIngredient.Command(
+            LENA_AS_COOK,
+            "Creme fraiche in tomato soup",
+            "\t",
+            HelpRequests.TOMATO_SOUP,
+            HelpRequests.CREME_FRAICHE,
+            "creme fraiche",
+            "200 g, not available",
+            Set.of(HelpProviderType.GRANDMA_AVATAR));
+
+    assertThatThrownBy(() -> useCase.execute(blankDescription))
+        .isInstanceOfSatisfying(
+            TextRequired.class,
+            rejection -> {
+              assertThat(rejection.rule()).isEqualTo("INV-40");
+              assertThat(rejection.field()).isEqualTo("description");
+            });
     assertNothingSaved();
   }
 }

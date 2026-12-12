@@ -663,4 +663,36 @@ class GrandmaHelpProvidedConsumerTest {
     assertThat(after.helps()).isEmpty();
     assertThat(output.getOut()).containsOnlyOnce(M1.toString()).contains("INFO");
   }
+
+  // increment 4: B1-S02 (US-CA-01b)
+
+  @DisplayName(
+      "Grandma's message with a MenuProposal -> DEAD_LETTER, no Help (Grandma is never asked on a meal plan) -- B1-S02 US-CA-01b INV-29 op consumeGrandmaHelpProvided")
+  @Test
+  void aMenuFromGrandmaIsDeadLettered() {
+    helpRequests.clear();
+    helpRequests.save(
+        HelpRequests.lenaAsksMarcoForAMenu(HelpRequests.MOTHER_IN_LAW_VISITING, Optional.empty()));
+
+    expectDeadLetteredWithoutEffect(
+        HEADERS,
+        bytes(
+            """
+            {
+              "helpRequest": "%s",
+              "answerTitle": "Grandma's Italian evening",
+              "answer": {
+                "answerType": "MENU_PROPOSAL",
+                "note": "Prepare the soup the day before",
+                "servings": 4,
+                "meal": "DINNER",
+                "course": [
+                  {"step": 1, "meal": {"dish": "Pumpkin soup",
+                                       "recipe": "0d6f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a31"}}
+                ]
+              }
+            }
+            """
+                .formatted(HelpRequests.HELP_REQUEST_ID.value())));
+  }
 }

@@ -11,6 +11,7 @@ import org.larder.cookingassistance.application.ProvideHelp;
 import org.larder.cookingassistance.application.RejectHelp;
 import org.larder.cookingassistance.application.RequestHelpWithCatastrophe;
 import org.larder.cookingassistance.application.RequestHelpWithIngredient;
+import org.larder.cookingassistance.application.RequestHelpWithMealPlan;
 import org.larder.cookingassistance.application.RequestHelpWithPreparationStep;
 import org.larder.cookingassistance.application.TimeOutDueHelpRequests;
 import org.larder.cookingassistance.application.UnitOfWork;
@@ -51,6 +52,12 @@ class ApplicationConfiguration {
   RequestHelpWithCatastrophe requestHelpWithCatastrophe(
       HelpRequestRepository helpRequests, IdGenerator ids, Clock clock) {
     return new RequestHelpWithCatastrophe(helpRequests, ids, clock);
+  }
+
+  @Bean
+  RequestHelpWithMealPlan requestHelpWithMealPlan(
+      HelpRequestRepository helpRequests, IdGenerator ids, Clock clock) {
+    return new RequestHelpWithMealPlan(helpRequests, ids, clock);
   }
 
   @Bean

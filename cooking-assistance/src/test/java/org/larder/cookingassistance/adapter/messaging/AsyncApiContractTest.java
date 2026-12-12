@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -65,7 +67,38 @@ class AsyncApiContractTest {
   }
 
   @DisplayName(
-      "every message example of the spec -> its payload and headers match their schemas (the lint checks AsyncAPI 2 examples only) -- B2-S01,B2-S02,B4-S01,B4-S02 US-CA-02,US-CA-03,US-CA-04 (step 4 r22, r26)")
+      "the mealPlan HelpRequestCreated example with occasion.budget 100000.01 -> the payload schema reports a violation (maximum 100000); with 100000 it matches -- B1-S01 US-CA-01a INV-27 (step 3 r36) OWASP-API4 OWASP-A08 SEC-25 op publishHelpRequestCreated")
+  @Test
+  void anOccasionBudgetIsAtMost100000() throws Exception {
+    JsonNode examples;
+    try (InputStream in =
+        getClass().getClassLoader().getResourceAsStream("api/cooking-assistance.asyncapi.yaml")) {
+      examples =
+          new ObjectMapper(new YAMLFactory())
+              .readTree(in)
+              .path("components")
+              .path("messages")
+              .path("helpRequestCreated")
+              .path("examples");
+    }
+    ObjectNode mealPlan = null;
+    for (JsonNode example : examples) {
+      if (example.path("name").asText().equals("mealPlan")) {
+        mealPlan = (ObjectNode) example.path("payload");
+      }
+    }
+    assertThat(mealPlan).as("the mealPlan example").isNotNull();
+    ObjectNode occasion = (ObjectNode) mealPlan.path("occasion");
+    AsyncApiContract contract = new AsyncApiContract();
+
+    occasion.put("budget", new BigDecimal("100000"));
+    assertThat(contract.violations("HelpRequestCreatedPayload", mealPlan)).isEmpty();
+    occasion.put("budget", new BigDecimal("100000.01"));
+    assertThat(contract.violations("HelpRequestCreatedPayload", mealPlan)).isNotEmpty();
+  }
+
+  @DisplayName(
+      "every message example of the spec -> its payload and headers match their schemas (the lint checks AsyncAPI 2 examples only) -- B1-S01,B1-S02,B2-S01,B2-S02,B4-S01,B4-S02 US-CA-01a,US-CA-01b,US-CA-02,US-CA-03,US-CA-04 (step 4 r22, r26, r33)")
   @Test
   void everyMessageExampleMatchesItsSchemas() throws Exception {
     AsyncApiContract contract = new AsyncApiContract();

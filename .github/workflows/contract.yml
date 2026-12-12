@@ -63,7 +63,8 @@ jobs:
           http://localhost:15672/api/exchanges/%2F/grandma-avatar
       - name: A throw-away test identity (never used by a deployed service, ADR0012)
         run: |
-          pip install --quiet schemathesis==4.1.4 pyjwt==2.10.1 cryptography==45.0.7
+          # Hypothesis pinned too: 6.171+ (2026-12-11) removed an internal Schemathesis 4.1.4 uses (SEC-23)
+          pip install --quiet schemathesis==4.1.4 hypothesis==6.170.17 pyjwt==2.10.1 cryptography==45.0.7
           python3 tools/contract/test_identity.py identity > token.txt
           (cd identity && nohup python3 -m http.server 8090 > /dev/null 2>&1 &)
       - name: Start the service

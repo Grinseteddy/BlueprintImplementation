@@ -6,9 +6,12 @@ import java.net.URI;
 import java.util.List;
 import java.util.UUID;
 import org.larder.cookingassistance.domain.helprequest.CatastropheMitigation;
+import org.larder.cookingassistance.domain.helprequest.Course;
 import org.larder.cookingassistance.domain.helprequest.HelpAnswer;
 import org.larder.cookingassistance.domain.helprequest.HowToStepId;
 import org.larder.cookingassistance.domain.helprequest.IngredientId;
+import org.larder.cookingassistance.domain.helprequest.Meal;
+import org.larder.cookingassistance.domain.helprequest.MenuProposal;
 import org.larder.cookingassistance.domain.helprequest.PreparationStepExplanation;
 import org.larder.cookingassistance.domain.helprequest.RecipeId;
 import org.larder.cookingassistance.domain.helprequest.Substitute;
@@ -22,6 +25,7 @@ final class AnswerJsonMapper {
   private static final String PREPARATION_STEP_EXPLANATION = "PREPARATION_STEP_EXPLANATION";
   private static final String INGREDIENT_SUBSTITUTE = "INGREDIENT_SUBSTITUTE";
   private static final String STEPS_TO_MITIGATE_CATASTROPHE = "STEPS_TO_MITIGATE_CATASTROPHE";
+  private static final String MENU_PROPOSAL = "MENU_PROPOSAL";
 
   private AnswerJsonMapper() {}
 
@@ -31,6 +35,7 @@ final class AnswerJsonMapper {
           case PreparationStepExplanation explanation -> toPayload(explanation);
           case Substitutes substitutes -> toPayload(substitutes);
           case CatastropheMitigation mitigation -> toPayload(mitigation);
+          case MenuProposal menu -> toPayload(menu);
         };
     try {
       return new AnswerJson(AsyncApiJson.MAPPER.writeValueAsString(payload));
@@ -65,6 +70,21 @@ final class AnswerJsonMapper {
         answer.images());
   }
 
+  private static MenuProposalJson toPayload(MenuProposal answer) {
+    return new MenuProposalJson(
+        MENU_PROPOSAL,
+        answer.note(),
+        answer.servings(),
+        answer.meal().name(),
+        answer.howToServe(),
+        answer.courses().stream().map(AnswerJsonMapper::toPayload).toList());
+  }
+
+  private static CourseJson toPayload(Course course) {
+    return new CourseJson(
+        course.step(), new CourseMealJson(course.dish(), course.recipe().value()));
+  }
+
   private static SubstituteJson toPayload(Substitute substitute) {
     return new SubstituteJson(
         substitute.ingredient().value(),
@@ -88,6 +108,8 @@ final class AnswerJsonMapper {
         case PREPARATION_STEP_EXPLANATION ->
             toExplanation(
                 AsyncApiJson.MAPPER.readValue(json.value(), PreparationStepExplanationJson.class));
+        case MENU_PROPOSAL ->
+            toMenu(AsyncApiJson.MAPPER.readValue(json.value(), MenuProposalJson.class));
         default ->
             throw new IllegalStateException("Unknown stored answer type " + answerTypeOf(json));
       };
@@ -121,6 +143,19 @@ final class AnswerJsonMapper {
         stored.images());
   }
 
+  private static MenuProposal toMenu(MenuProposalJson stored) {
+    return new MenuProposal(
+        stored.note(),
+        stored.servings(),
+        Meal.valueOf(stored.meal()),
+        stored.howToServe(),
+        stored.course().stream().map(AnswerJsonMapper::toCourse).toList());
+  }
+
+  private static Course toCourse(CourseJson stored) {
+    return new Course(stored.step(), stored.meal().dish(), new RecipeId(stored.meal().recipe()));
+  }
+
   private static Substitute toSubstitute(SubstituteJson stored) {
     return new Substitute(
         new IngredientId(stored.ingredient()),
@@ -143,6 +178,21 @@ final class AnswerJsonMapper {
   /** AsyncAPI shape of a Catastrophe Mitigation answer. */
   record CatastropheMitigationJson(
       String answerType, UUID recipe, String explanation, List<URI> images) {}
+
+  /** AsyncAPI shape of a Menu proposal answer (INV-32). */
+  record MenuProposalJson(
+      String answerType,
+      String note,
+      int servings,
+      String meal,
+      String howToServe,
+      List<CourseJson> course) {}
+
+  /** AsyncAPI shape of one course of a Menu. */
+  record CourseJson(int step, CourseMealJson meal) {}
+
+  /** AsyncAPI shape of the dish served in a course. */
+  record CourseMealJson(String dish, UUID recipe) {}
 
   /** AsyncAPI shape of one substitute. */
   record SubstituteJson(UUID ingredient, List<SubstituteIngredientJson> substituteIngredients) {}

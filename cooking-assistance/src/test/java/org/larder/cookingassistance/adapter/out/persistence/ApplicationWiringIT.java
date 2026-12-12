@@ -18,6 +18,7 @@ import org.larder.cookingassistance.application.ProvideHelp;
 import org.larder.cookingassistance.application.RejectHelp;
 import org.larder.cookingassistance.application.RequestHelpWithCatastrophe;
 import org.larder.cookingassistance.application.RequestHelpWithIngredient;
+import org.larder.cookingassistance.application.RequestHelpWithMealPlan;
 import org.larder.cookingassistance.application.RequestHelpWithPreparationStep;
 import org.larder.cookingassistance.application.Role;
 import org.larder.cookingassistance.application.TimeOutDueHelpRequests;
@@ -267,5 +268,29 @@ class ApplicationWiringIT {
                 .query(Integer.class)
                 .single())
         .isEqualTo(1);
+  }
+
+  // increment 4: B1-S01 (US-CA-01a)
+
+  @DisplayName(
+      "Request help with a meal plan, wired: Lena's request to Marco through the configured use case is stored in PostgreSQL with its Occasion and one HelpRequestCreated outbox row -- B1-S01 US-CA-01a wiring")
+  @Test
+  void requestHelpWithMealPlanIsWired() {
+    RequestHelpWithMealPlan requestMealPlan = context.getBean(RequestHelpWithMealPlan.class);
+
+    HelpRequestId id =
+        requestMealPlan.execute(
+            new RequestHelpWithMealPlan.Command(
+                new Actor(HelpRequests.LENA, Set.of(Role.COOK), true),
+                "Menu for my mother-in-law",
+                "She is vegetarian and loves Italian food",
+                HelpRequests.MOTHER_IN_LAW_VISITING,
+                HelpRequests.MARCO,
+                Optional.empty()));
+
+    assertThat(helpRequests.findById(id))
+        .hasValueSatisfying(
+            stored -> assertThat(stored.occasion()).isEqualTo(HelpRequests.MOTHER_IN_LAW_VISITING));
+    assertThat(outboxRows("HelpRequestCreated")).isEqualTo(1);
   }
 }

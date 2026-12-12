@@ -9,7 +9,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.net.URI;
 import java.time.Instant;
+import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,6 +31,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /**
  * Operations of tag Help Requests (createHelpRequest, getHelpRequestById) through the real web
@@ -42,6 +45,29 @@ class HelpRequestsControllerTest {
   static final String ID = HelpRequests.HELP_REQUEST_ID.value().toString();
   static final String LENA_AS_COOK =
       TestTokens.forCook(HelpRequests.LENA).roles("cook").scope("help:write").bearer();
+  static final String LENA_AS_PREMIUM_COOK =
+      TestTokens.forCook(HelpRequests.LENA)
+          .roles("cook")
+          .premium(true)
+          .scope("help:write")
+          .bearer();
+  static final String LENAS_MEAL_PLAN_REQUEST =
+      """
+      {
+        "title": "Menu for my mother-in-law",
+        "type": "MENU_PROPOSAL",
+        "description": "She is vegetarian and loves Italian food",
+        "preferredProvider": ["CHEF"],
+        "chef": "5d1c9e2a-7b3f-4c8d-9e0a-1b2c3d4e5f60",
+        "occasion": {
+          "name": "Mother-in-law visiting",
+          "dateTime": "2026-12-05T19:00:00+01:00",
+          "guests": 4,
+          "dietaryNeeds": ["vegetarian"],
+          "budget": 60
+        }
+      }
+      """;
   static final String LENAS_REQUEST =
       """
       {
@@ -705,5 +731,218 @@ class HelpRequestsControllerTest {
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("NOT_AUTHORIZED"));
     assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID)).isEmpty();
+  }
+
+  // increment 4: B1-S01 Request help meal plan (US-CA-01a/b)
+
+  @DisplayName(
+      "valid MENU_PROPOSAL request by premium Lena (Chef Marco, Occasion 'Mother-in-law visiting' 2026-12-05T19:00+01:00, 4 guests, [vegetarian], budget 60) -> 201 with the link; the saved request is MENU_PROPOSAL with Chef Marco and the Occasion, offset +01:00 kept -- B1-S01 US-CA-01a R1.E1 op createHelpRequest")
+  @Test
+  void mealPlanRequestIsCreated() throws Exception {
+    MvcResult result =
+        mvc.perform(
+                post("/help-requests")
+                    .header(AUTHORIZATION, LENA_AS_PREMIUM_COOK)
+                    .header("version", "1.0.2")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(LENAS_MEAL_PLAN_REQUEST))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.helpRequestId").value(ID))
+            .andReturn();
+
+    SpecSchemas.assertMatches(result.getResponse().getContentAsString(), "HelpRequestLink");
+    HelpRequest stored = helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow();
+    assertThat(stored.type()).isEqualTo(HelpType.MENU_PROPOSAL);
+    assertThat(stored.chef()).isEqualTo(HelpRequests.MARCO);
+    assertThat(stored.occasion()).isEqualTo(HelpRequests.MOTHER_IN_LAW_VISITING);
+  }
+
+  @DisplayName(
+      "MENU_PROPOSAL with reviewOf Grandma's Menu link -> 201; the saved request keeps the link -- B1-S01 US-CA-01b INV-33 R6.E1 op createHelpRequest")
+  @Test
+  void mealPlanRequestKeepsTheReviewOfLink() throws Exception {
+    String grandmasMenu =
+        "https://larder.example/help-requests/01a1db25-0a00-7000-8000-00000000c0de/helps/01a1db25-0a00-7000-8000-00000000c0df";
+
+    mvc.perform(
+            post("/help-requests")
+                .header(AUTHORIZATION, LENA_AS_PREMIUM_COOK)
+                .header("version", "1.0.2")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    LENAS_MEAL_PLAN_REQUEST.replace(
+                        "\"preferredProvider\"",
+                        "\"reviewOf\": \"" + grandmasMenu + "\",\n  \"preferredProvider\"")))
+        .andExpect(status().isCreated());
+
+    assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().reviewOf())
+        .contains(URI.create(grandmasMenu));
+  }
+
+  @DisplayName(
+      "MENU_PROPOSAL by Lena without the premium claim -> 422 NOT_PREMIUM with rule INV-28, nothing saved -- B1-S01 US-CA-01a INV-28 ADR0012 op createHelpRequest")
+  @Test
+  void mealPlanRequestWithoutPremiumIs422() throws Exception {
+    mvc.perform(
+            post("/help-requests")
+                .header(AUTHORIZATION, LENA_AS_COOK)
+                .header("version", "1.0.2")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(LENAS_MEAL_PLAN_REQUEST))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("NOT_PREMIUM"))
+        .andExpect(jsonPath("$.rule").value("INV-28"));
+
+    assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID)).isEmpty();
+  }
+
+  @DisplayName(
+      "MENU_PROPOSAL for an Occasion in 23 h -> 422 OCCASION_TOO_CLOSE with rule INV-31, nothing saved -- B1-S01 US-CA-01a INV-31 op createHelpRequest")
+  @Test
+  void mealPlanRequestTooCloseIs422() throws Exception {
+    mvc.perform(
+            post("/help-requests")
+                .header(AUTHORIZATION, LENA_AS_PREMIUM_COOK)
+                .header("version", "1.0.2")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    LENAS_MEAL_PLAN_REQUEST.replace(
+                        "2026-12-05T19:00:00+01:00", "2026-11-07T17:00:00+01:00")))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.code").value("OCCASION_TOO_CLOSE"))
+        .andExpect(jsonPath("$.rule").value("INV-31"));
+
+    assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID)).isEmpty();
+  }
+
+  @DisplayName(
+      "MENU_PROPOSAL with budget 1e400 or 100000.01 -> 400 VALIDATION_FAILED from the spec's maximum; 60.125 (finer than a cent) -> 422 VALIDATION_FAILED with rule INV-27; nothing saved -- B1-S01 US-CA-01a INV-27 (step 3 r36) op createHelpRequest OWASP-API4 SEC-25")
+  @Test
+  void mealPlanRequestWithABudgetOutOfBoundsIsRefused() throws Exception {
+    for (String budget : List.of("1e400", "100000.01")) {
+      mvc.perform(postLenasMealPlanWithBudget(budget))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+    mvc.perform(postLenasMealPlanWithBudget("60.125"))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+        .andExpect(jsonPath("$.rule").value("INV-27"));
+
+    assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID)).isEmpty();
+  }
+
+  private static MockHttpServletRequestBuilder postLenasMealPlanWithBudget(String budget) {
+    return post("/help-requests")
+        .header(AUTHORIZATION, LENA_AS_PREMIUM_COOK)
+        .header("version", "1.0.2")
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(LENAS_MEAL_PLAN_REQUEST.replace("\"budget\": 60", "\"budget\": " + budget));
+  }
+
+  @DisplayName(
+      "MENU_PROPOSAL without occasion -> 400 VALIDATION_FAILED, nothing saved (spec if/then) -- B1-S01 US-CA-01a INV-27 op createHelpRequest")
+  @Test
+  void mealPlanRequestWithoutOccasionIs400() throws Exception {
+    mvc.perform(
+            post("/help-requests")
+                .header(AUTHORIZATION, LENA_AS_PREMIUM_COOK)
+                .header("version", "1.0.2")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "title": "Menu for my mother-in-law",
+                      "type": "MENU_PROPOSAL",
+                      "description": "She is vegetarian and loves Italian food",
+                      "preferredProvider": ["CHEF"],
+                      "chef": "5d1c9e2a-7b3f-4c8d-9e0a-1b2c3d4e5f60"
+                    }
+                    """))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+
+    assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID)).isEmpty();
+  }
+
+  @DisplayName(
+      "MENU_PROPOSAL without chef -> 400 VALIDATION_FAILED, nothing saved (spec if/then) -- B1-S01 US-CA-01a INV-29 op createHelpRequest")
+  @Test
+  void mealPlanRequestWithoutChefIs400() throws Exception {
+    mvc.perform(
+            post("/help-requests")
+                .header(AUTHORIZATION, LENA_AS_PREMIUM_COOK)
+                .header("version", "1.0.2")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    LENAS_MEAL_PLAN_REQUEST.replace(
+                        "\"chef\": \"5d1c9e2a-7b3f-4c8d-9e0a-1b2c3d4e5f60\",", "")))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+
+    assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID)).isEmpty();
+  }
+
+  @DisplayName(
+      "MENU_PROPOSAL with title '   ' -> 400 VALIDATION_FAILED, nothing saved (spec pattern, INV-40) -- B1-S01 US-CA-01a INV-40 op createHelpRequest")
+  @Test
+  void mealPlanRequestWithABlankTitleIs400() throws Exception {
+    mvc.perform(
+            post("/help-requests")
+                .header(AUTHORIZATION, LENA_AS_PREMIUM_COOK)
+                .header("version", "1.0.2")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    LENAS_MEAL_PLAN_REQUEST.replace(
+                        "\"title\": \"Menu for my mother-in-law\"", "\"title\": \"   \"")))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+
+    assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID)).isEmpty();
+  }
+
+  @DisplayName(
+      "MENU_PROPOSAL by an actor without role cook (premium chef) -> 403 NOT_AUTHORIZED, nothing saved -- B1-S01 US-CA-01a ADR0013 op createHelpRequest")
+  @Test
+  void mealPlanRequestByANonCookIs403() throws Exception {
+    String premiumChef =
+        TestTokens.forCook(HelpRequests.LENA)
+            .roles("chef")
+            .premium(true)
+            .scope("help:write")
+            .bearer();
+
+    mvc.perform(
+            post("/help-requests")
+                .header(AUTHORIZATION, premiumChef)
+                .header("version", "1.0.2")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(LENAS_MEAL_PLAN_REQUEST))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("NOT_AUTHORIZED"));
+
+    assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID)).isEmpty();
+  }
+
+  @DisplayName(
+      "MENU_PROPOSAL whose Occasion gives no dietaryNeeds -> 201; the saved Occasion has no dietary needs (absent in the request, no items) -- B1-S01 US-CA-01a INV-27 op createHelpRequest (added after refactoring, user 2026-12-08)")
+  @Test
+  void mealPlanRequestWithoutDietaryNeedsIsCreated() throws Exception {
+    mvc.perform(
+            post("/help-requests")
+                .header(AUTHORIZATION, LENA_AS_PREMIUM_COOK)
+                .header("version", "1.0.2")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    LENAS_MEAL_PLAN_REQUEST.replace("\"dietaryNeeds\": [\"vegetarian\"],", "")))
+        .andExpect(status().isCreated());
+
+    assertThat(
+            helpRequests
+                .findById(HelpRequests.HELP_REQUEST_ID)
+                .orElseThrow()
+                .occasion()
+                .dietaryNeeds())
+        .isEmpty();
   }
 }

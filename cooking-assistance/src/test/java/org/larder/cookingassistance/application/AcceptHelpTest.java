@@ -45,6 +45,17 @@ class AcceptHelpTest {
     helpRequests.save(request);
   }
 
+  @DisplayName(
+      "Tom (cook only, may not read Lena's request to Grandma) accepts Grandma's Help -> HelpRequestNotFound as for an unknown id, still ANSWERED -- B3-S04 US-CA-03 SEC-18 ADR0013 OWASP-API1 SEC-26")
+  @Test
+  void aCallerWhoMayNotReadTheRequestFindsNoRequestToAccept() {
+    assertThatThrownBy(() -> useCase.execute(acceptanceBy(TOM, HelpRequests.HELP_ID)))
+        .isInstanceOf(HelpRequestNotFound.class);
+    assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().status())
+        .isEqualTo(HelpRequestStatus.ANSWERED);
+    assertThat(helpRequests.recordedEvents()).noneMatch(HelpAccepted.class::isInstance);
+  }
+
   static AcceptHelp.Command acceptanceBy(Actor actor, HelpId helpId) {
     return new AcceptHelp.Command(actor, HelpRequests.HELP_REQUEST_ID, helpId);
   }
@@ -88,10 +99,20 @@ class AcceptHelpTest {
   }
 
   @DisplayName(
-      "Tom (not the requester) accepts the Help on Lena's request -> NotAuthorized, nothing saved -- B3-S04 US-CA-03 ADR0013 requester only")
+      "Tom (a Community member who may read Lena's request to Grandma and the Community, not the requester) accepts Grandma's Help -> NotAuthorized, nothing saved -- B3-S04 US-CA-03 ADR0013 requester only (caller changed for SEC-26, user 2026-12-11)")
   @Test
   void onlyTheRequesterAccepts() {
-    assertThatThrownBy(() -> useCase.execute(acceptanceBy(TOM, HelpRequests.HELP_ID)))
+    helpRequests.clear();
+    HelpRequest toBoth =
+        HelpRequests.lenaAsksAboutStep4(
+            HelpProviderType.GRANDMA_AVATAR, HelpProviderType.COMMUNITY);
+    HelpRequests.grandmaExplainsStep4(toBoth);
+    helpRequests.save(toBoth);
+
+    assertThatThrownBy(
+            () ->
+                useCase.execute(
+                    acceptanceBy(CancelHelpRequestTest.TOM_AS_COMMUNITY, HelpRequests.HELP_ID)))
         .isInstanceOf(NotAuthorized.class);
     assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().status())
         .isEqualTo(HelpRequestStatus.ANSWERED);
@@ -173,5 +194,29 @@ class AcceptHelpTest {
         HelpRequests.BUTTER_WITH_THREE_PHOTOS,
         HelpRequests.FRIDAY_18_10);
     helpRequests.save(meanwhile);
+  }
+
+  // increment 4: B3-S04 on a meal-plan request (US-CA-01b)
+
+  @DisplayName(
+      "Lena accepts Marco's Menu -> saved CLOSED, HelpAccepted from Marco saved -- B3-S04 US-CA-01b INV-34 R7.E1")
+  @Test
+  void lenaAcceptsMarcosMenu() {
+    helpRequests.clear();
+    helpRequests.save(HelpRequests.lenaAsksMarcoTuesdayAndHeAnswers());
+    AcceptHelp onWednesday18_00 = new AcceptHelp(helpRequests, at("2026-12-02T17:00:00Z"));
+
+    onWednesday18_00.execute(acceptanceBy(LENA, HelpRequests.HELP_ID));
+
+    assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().status())
+        .isEqualTo(HelpRequestStatus.CLOSED);
+    assertThat(helpRequests.recordedEvents())
+        .last()
+        .isInstanceOfSatisfying(
+            HelpAccepted.class,
+            accepted -> {
+              assertThat(accepted.helpProviderType()).isEqualTo(HelpProviderType.CHEF);
+              assertThat(accepted.helpProvider()).contains(HelpRequests.MARCO);
+            });
   }
 }

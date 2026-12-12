@@ -66,6 +66,11 @@ public class AcceptanceDriver {
     return send(HttpMethod.POST, path, cook, roles, body);
   }
 
+  /** A request as a premium cook (ADR0012: the premium claim, INV-28). */
+  ResponseEntity<String> postAsPremium(String path, CookId cook, String roles, String body) {
+    return send(HttpMethod.POST, path, cook, roles, true, body);
+  }
+
   ResponseEntity<String> get(String path, CookId cook, String roles) {
     return send(HttpMethod.GET, path, cook, roles, null);
   }
@@ -73,6 +78,11 @@ public class AcceptanceDriver {
   /** Any request as the cook, with both scopes; error statuses are returned, not thrown. */
   ResponseEntity<String> send(
       HttpMethod method, String path, CookId cook, String roles, String body) {
+    return send(method, path, cook, roles, false, body);
+  }
+
+  private ResponseEntity<String> send(
+      HttpMethod method, String path, CookId cook, String roles, boolean premium, String body) {
     RestClient.RequestBodySpec request =
         RestClient.create("http://localhost:" + port)
             .method(method)
@@ -81,6 +91,7 @@ public class AcceptanceDriver {
                 "Authorization",
                 TestTokens.forCook(cook)
                     .roles(roles.split(","))
+                    .premium(premium)
                     .scope("help:read help:write")
                     .bearer())
             .header("version", "1.0.4");

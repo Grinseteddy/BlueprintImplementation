@@ -8,6 +8,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -16,12 +17,15 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.larder.cookingassistance.application.fakes.InMemoryHelpRequestRepository;
 import org.larder.cookingassistance.domain.helprequest.AskedProvider;
+import org.larder.cookingassistance.domain.helprequest.CancellationReason;
 import org.larder.cookingassistance.domain.helprequest.Help;
 import org.larder.cookingassistance.domain.helprequest.HelpAlreadyRejected;
 import org.larder.cookingassistance.domain.helprequest.HelpProvider;
 import org.larder.cookingassistance.domain.helprequest.HelpProviderType;
 import org.larder.cookingassistance.domain.helprequest.HelpRejected;
 import org.larder.cookingassistance.domain.helprequest.HelpRequest;
+import org.larder.cookingassistance.domain.helprequest.HelpRequestCancelled;
+import org.larder.cookingassistance.domain.helprequest.HelpRequestEvent;
 import org.larder.cookingassistance.domain.helprequest.HelpRequestId;
 import org.larder.cookingassistance.domain.helprequest.HelpRequestStatus;
 import org.larder.cookingassistance.domain.helprequest.ProviderState;
@@ -47,6 +51,17 @@ class RejectHelpTest {
     HelpRequest request = HelpRequests.lenaAsksAboutStep4(HelpProviderType.GRANDMA_AVATAR);
     HelpRequests.grandmaExplainsStep4(request);
     helpRequests.save(request);
+  }
+
+  @DisplayName(
+      "Tom (cook only, may not read Lena's request to Grandma) rejects Grandma's Help -> HelpRequestNotFound as for an unknown id, still ANSWERED -- B3-S05 US-CA-03 SEC-18 ADR0013 OWASP-API1 SEC-26")
+  @Test
+  void aCallerWhoMayNotReadTheRequestFindsNoRequestToReject() {
+    assertThatThrownBy(() -> useCase.execute(rejectionBy(TOM, "warm water didn't help")))
+        .isInstanceOf(HelpRequestNotFound.class);
+    assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().status())
+        .isEqualTo(HelpRequestStatus.ANSWERED);
+    assertThat(helpRequests.recordedEvents()).noneMatch(HelpRejected.class::isInstance);
   }
 
   static RejectHelp.Command rejectionBy(Actor actor, String note) {
@@ -101,10 +116,20 @@ class RejectHelpTest {
   }
 
   @DisplayName(
-      "Tom (not the requester) rejects the Help on Lena's request -> NotAuthorized, nothing saved -- B3-S05 US-CA-03 ADR0013 requester only")
+      "Tom (a Community member who may read Lena's request to Grandma and the Community, not the requester) rejects Grandma's Help -> NotAuthorized, nothing saved -- B3-S05 US-CA-03 ADR0013 requester only (caller changed for SEC-26, user 2026-12-11)")
   @Test
   void onlyTheRequesterRejects() {
-    assertThatThrownBy(() -> useCase.execute(rejectionBy(TOM, "warm water didn't help")))
+    helpRequests.clear();
+    HelpRequest toBoth =
+        HelpRequests.lenaAsksAboutStep4(
+            HelpProviderType.GRANDMA_AVATAR, HelpProviderType.COMMUNITY);
+    HelpRequests.grandmaExplainsStep4(toBoth);
+    helpRequests.save(toBoth);
+
+    assertThatThrownBy(
+            () ->
+                useCase.execute(
+                    rejectionBy(CancelHelpRequestTest.TOM_AS_COMMUNITY, "warm water didn't help")))
         .isInstanceOf(NotAuthorized.class);
     assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().status())
         .isEqualTo(HelpRequestStatus.ANSWERED);
@@ -201,5 +226,55 @@ class RejectHelpTest {
                 HelpProviderType.GRANDMA_AVATAR,
                 Instant.parse("2026-11-14T17:52:00Z"),
                 ProviderState.ASKED));
+  }
+
+  // increment 4: B3-S05 on a meal-plan request (US-CA-01b)
+
+  @DisplayName(
+      "Lena rejects Marco's Menu Wed 18:00 (Occasion Sat 19:00) -> saved OPEN, Marco asked again by name until Fri 18:00, HelpRejected saved -- B3-S05 US-CA-01b INV-34 R7.E3")
+  @Test
+  void rejectingAMenuWithTimeLeftAsksMarcoAgain() {
+    helpRequests.clear();
+    helpRequests.save(HelpRequests.lenaAsksMarcoTuesdayAndHeAnswers());
+    RejectHelp onWednesday18_00 =
+        new RejectHelp(
+            helpRequests, Clock.fixed(Instant.parse("2026-12-02T17:00:00Z"), ZoneOffset.UTC));
+
+    onWednesday18_00.execute(rejectionBy(LENA, "Too much meat for her"));
+
+    HelpRequest stored = helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow();
+    assertThat(stored.status()).isEqualTo(HelpRequestStatus.OPEN);
+    assertThat(stored.askedProviders())
+        .containsExactly(
+            new AskedProvider(
+                HelpProviderType.CHEF,
+                Optional.of(HelpRequests.MARCO),
+                Instant.parse("2026-12-04T17:00:00Z"),
+                ProviderState.ASKED));
+    assertThat(helpRequests.recordedEvents()).last().isInstanceOf(HelpRejected.class);
+  }
+
+  @DisplayName(
+      "Lena rejects Marco's Menu Fri 21:00 -> saved CANCELLED; HelpRejected, then HelpRequestCancelled with reason NO_TIME_LEFT, saved in that order -- B3-S05 US-CA-01b INV-35 R7.E6")
+  @Test
+  void rejectingAMenuWithNoTimeLeftCancels() {
+    helpRequests.clear();
+    helpRequests.save(HelpRequests.lenaAsksMarcoTuesdayAndHeAnswers());
+    int before = helpRequests.recordedEvents().size();
+    RejectHelp onFriday21_00 =
+        new RejectHelp(
+            helpRequests, Clock.fixed(Instant.parse("2026-12-04T20:00:00Z"), ZoneOffset.UTC));
+
+    onFriday21_00.execute(rejectionBy(LENA, "Too much meat for her"));
+
+    assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().status())
+        .isEqualTo(HelpRequestStatus.CANCELLED);
+    List<HelpRequestEvent> saved =
+        helpRequests.recordedEvents().subList(before, helpRequests.recordedEvents().size());
+    assertThat(saved).hasSize(2).first().isInstanceOf(HelpRejected.class);
+    assertThat(saved.get(1))
+        .isInstanceOfSatisfying(
+            HelpRequestCancelled.class,
+            cancelled -> assertThat(cancelled.reason()).isEqualTo(CancellationReason.NO_TIME_LEFT));
   }
 }

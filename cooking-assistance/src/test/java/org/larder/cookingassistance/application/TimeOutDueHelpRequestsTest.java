@@ -323,4 +323,34 @@ class TimeOutDueHelpRequestsTest {
 
     assertBothSidesTimedOutWithOneEvent();
   }
+
+  // increment 4: B3-S06 on a meal-plan request (US-CA-01a)
+
+  @DisplayName(
+      "Marco has not answered by Fri 19:00 CET -> at Fri 19:01 the request is timed out and saved, HelpRequestTimedOut with no suggested providers (naming another Chef is planned with INV-30) -- B3-S06 US-CA-01c INV-26 INV-35 R8.E3")
+  @Test
+  void marcosSideTimesOutWithoutSuggestion() {
+    helpRequests.clear();
+    helpRequests.save(
+        HelpRequests.lenaAsksMarcoForAMenu(HelpRequests.MOTHER_IN_LAW_VISITING, Optional.empty()));
+
+    new TimeOutDueHelpRequests(
+            helpRequests,
+            unitOfWork,
+            Clock.fixed(Instant.parse("2026-12-04T18:01:00Z"), ZoneOffset.UTC),
+            10)
+        .execute();
+
+    HelpRequest saved = helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow();
+    assertThat(saved.status()).isEqualTo(HelpRequestStatus.CANCELLED);
+    assertThat(saved.askedProviders())
+        .singleElement()
+        .extracting(AskedProvider::state)
+        .isEqualTo(ProviderState.TIMED_OUT);
+    assertThat(helpRequests.recordedEvents())
+        .last()
+        .isInstanceOfSatisfying(
+            HelpRequestTimedOut.class,
+            timedOut -> assertThat(timedOut.suggestedProviders()).isEmpty());
+  }
 }

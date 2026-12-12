@@ -1,3 +1,8 @@
-POST /help-requests/{helpRequestId}/helps the `answer/oneOf[#/components/schemas/PreparationStepExplanation]/images/items/` request property's maxLength was set to `2048` (shared schema: `Pictures`, also at `answer/oneOf[#/components/schemas/PreparationStepExplanation]/images/items`, `answer/oneOf[#/components/schemas/CatastropheMitigation]/images/items`)
-POST /consumeGrandmaHelpProvided the `answer/oneOf[#/components/schemas/CatastropheMitigation]/images/items/` request property's maxLength was set to `2048`
-POST /consumeGrandmaHelpProvided the `answer/oneOf[#/components/schemas/PreparationStepExplanation]/images/items/` request property's maxLength was set to `2048`
+POST /help-requests/{helpRequestId}/helps added the pattern `[\s\S]*\S[\s\S]*` to the request property `answer/oneOf[#/components/schemas/CatastropheMitigation]/explanation`
+POST /help-requests/{helpRequestId}/helps added the pattern `[\s\S]*\S[\s\S]*` to the request property `answer/oneOf[#/components/schemas/MenuProposal]/note`
+POST /help-requests/{helpRequestId}/helps added the pattern `[\s\S]*\S[\s\S]*` to the request property `answer/oneOf[#/components/schemas/PreparationStepExplanation]/description`
+POST /help-requests/{helpRequestId}/helps added the pattern `[\s\S]*\S[\s\S]*` to the request property `answerTitle`
+POST /consumeGrandmaHelpProvided added the pattern `[\s\S]*\S[\s\S]*` to the request property `answer/oneOf[#/components/schemas/CatastropheMitigation]/explanation`
+POST /consumeGrandmaHelpProvided added the pattern `[\s\S]*\S[\s\S]*` to the request property `answer/oneOf[#/components/schemas/MenuProposal]/note`
+POST /consumeGrandmaHelpProvided added the pattern `[\s\S]*\S[\s\S]*` to the request property `answer/oneOf[#/components/schemas/PreparationStepExplanation]/description`
+POST /consumeGrandmaHelpProvided added the pattern `[\s\S]*\S[\s\S]*` to the request property `answerTitle`

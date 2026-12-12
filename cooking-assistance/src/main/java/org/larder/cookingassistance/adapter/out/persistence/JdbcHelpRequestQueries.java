@@ -6,9 +6,11 @@ import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.IntFunction;
+import org.larder.cookingassistance.application.Actor;
 import org.larder.cookingassistance.application.HelpFilter;
 import org.larder.cookingassistance.application.HelpRequestFilter;
 import org.larder.cookingassistance.application.HelpRequestQueries;
@@ -16,6 +18,7 @@ import org.larder.cookingassistance.application.HelpRequestView;
 import org.larder.cookingassistance.application.HelpView;
 import org.larder.cookingassistance.application.Page;
 import org.larder.cookingassistance.application.PreviousNote;
+import org.larder.cookingassistance.application.Role;
 import org.larder.cookingassistance.domain.helprequest.AskedProvider;
 import org.larder.cookingassistance.domain.helprequest.CookId;
 import org.larder.cookingassistance.domain.helprequest.Help;
@@ -27,6 +30,7 @@ import org.larder.cookingassistance.domain.helprequest.HelpType;
 import org.larder.cookingassistance.domain.helprequest.HowToStepId;
 import org.larder.cookingassistance.domain.helprequest.IngredientId;
 import org.larder.cookingassistance.domain.helprequest.Note;
+import org.larder.cookingassistance.domain.helprequest.Occasion;
 import org.larder.cookingassistance.domain.helprequest.RecipeId;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -107,18 +111,58 @@ class JdbcHelpRequestQueries implements HelpRequestQueries {
   }
 
   @Override
-  public Optional<HelpRequestView> byId(HelpRequestId id) {
-    return snapshot.execute(transaction -> readById(id));
+  public Optional<HelpRequestView> byId(HelpRequestId id, Actor reader) {
+    return snapshot.execute(
+        transaction ->
+            mayRead(id, reader) ? readById(id, reader) : Optional.<HelpRequestView>empty());
+  }
+
+  /**
+   * SEC-18 (ADR0013 addition 2026-11-27): a help request is read by its requester, by Community
+   * members when it asks the Community, and by a Chef when it is addressed to them.
+   */
+  private static final String READABLE_BY_READER =
+      """
+      (h.requester = :reader
+       or (:community and exists (select 1 from asked_provider a
+             where a.help_request_id = h.id and a.provider_type = 'COMMUNITY'))
+       or (:chef and exists (select 1 from asked_provider a
+             where a.help_request_id = h.id and a.provider_type = 'CHEF'
+               and a.provider = :reader)))""";
+
+  /** The ids of the help requests the reader may read (SEC-18). */
+  private static final String READABLE_REQUESTS =
+      "(select h.id from help_request h where " + READABLE_BY_READER + ")";
+
+  /** SEC-18: the reader as the parameters of {@link #READABLE_BY_READER}. */
+  private static Map<String, Object> readerParameters(Actor reader) {
+    return Map.of(
+        "reader", reader.id().value(),
+        "community", reader.roles().contains(Role.COMMUNITY),
+        "chef", reader.roles().contains(Role.CHEF));
+  }
+
+  private boolean mayRead(HelpRequestId id, Actor reader) {
+    return jdbc.sql(
+            "select exists (select 1 from help_request h where h.id = :id and "
+                + READABLE_BY_READER
+                + ")")
+        .param("id", id.value())
+        .params(readerParameters(reader))
+        .query(Boolean.class)
+        .single();
   }
 
   @Override
   public Page<HelpRequestView> list(
-      HelpRequestFilter filter, int limit, Optional<HelpRequestId> after) {
+      HelpRequestFilter filter, int limit, Optional<HelpRequestId> after, Actor reader) {
     return snapshot.execute(
         transaction -> {
-          Page<HelpRequestId> ids = keysetPage(limit, count -> idsAfter(filter, after, count));
+          Page<HelpRequestId> ids =
+              keysetPage(limit, count -> idsAfter(filter, after, reader, count));
           return new Page<>(
-              ids.items().stream().map(id -> readById(id).orElseThrow()).toList(), ids.hasMore());
+              ids.items().stream().map(id -> readById(id, reader).orElseThrow()).toList(),
+              ids.hasMore());
         });
   }
 
@@ -130,28 +174,34 @@ class JdbcHelpRequestQueries implements HelpRequestQueries {
 
   /** ADR0016 L6: keyset paging, the ids the filter lets through after the cursor, oldest first. */
   private List<HelpRequestId> idsAfter(
-      HelpRequestFilter filter, Optional<HelpRequestId> after, int count) {
+      HelpRequestFilter filter, Optional<HelpRequestId> after, Actor reader, int count) {
     return jdbc.sql(
-            "select id from help_request"
+            "select h.id from help_request h"
                 + " where (cast(:requester as uuid) is null or requester = :requester)"
                 + " and (cast(:status as text) is null or status = :status)"
                 + " and (cast(:type as text) is null or type = :type)"
                 + " and (cast(:after as uuid) is null or id > :after)"
+                // SEC-18: before the limit, so a page holds only readable requests
+                + " and "
+                + READABLE_BY_READER
                 + " order by id limit :count")
         .param("requester", filter.requester().map(CookId::value).orElse(null))
         .param("status", filter.status().map(Enum::name).orElse(null))
         .param("type", filter.type().map(Enum::name).orElse(null))
         .param("after", after.map(HelpRequestId::value).orElse(null))
+        .params(readerParameters(reader))
         .param("count", count)
         .query((rs, n) -> new HelpRequestId(rs.getObject("id", UUID.class)))
         .list();
   }
 
   @Override
-  public Optional<Page<HelpView>> helpsOf(HelpRequestId id, int limit, Optional<HelpId> after) {
+  public Optional<Page<HelpView>> helpsOf(
+      HelpRequestId id, int limit, Optional<HelpId> after, Actor reader) {
     return snapshot.execute(
         transaction -> {
-          if (!exists(id)) {
+          // SEC-18: a request's helps follow the request
+          if (!mayRead(id, reader)) {
             return Optional.empty();
           }
           return Optional.of(keysetPage(limit, count -> helpsAfter(id, after, count)));
@@ -173,31 +223,41 @@ class JdbcHelpRequestQueries implements HelpRequestQueries {
   }
 
   @Override
-  public Optional<HelpView> helpOf(HelpRequestId request, HelpId help) {
+  public Optional<HelpView> helpOf(HelpRequestId request, HelpId help, Actor reader) {
     return snapshot.execute(
-        transaction ->
-            jdbc.sql(HELPS + " where h.help_request_id = :id and h.id = :help")
-                .param("id", request.value())
-                .param("help", help.value())
-                .query((rs, n) -> helpView(rs))
-                .optional());
+        transaction -> {
+          // SEC-18: a request's helps follow the request
+          if (!mayRead(request, reader)) {
+            return Optional.<HelpView>empty();
+          }
+          return jdbc.sql(HELPS + " where h.help_request_id = :id and h.id = :help")
+              .param("id", request.value())
+              .param("help", help.value())
+              .query((rs, n) -> helpView(rs))
+              .optional();
+        });
   }
 
   @Override
-  public Page<HelpView> helps(HelpFilter filter, int limit, Optional<HelpId> after) {
+  public Page<HelpView> helps(HelpFilter filter, int limit, Optional<HelpId> after, Actor reader) {
     return snapshot.execute(
-        transaction -> keysetPage(limit, count -> helpsAfter(filter, after, count)));
+        transaction -> keysetPage(limit, count -> helpsAfter(filter, after, reader, count)));
   }
 
   /** ADR0016 L6: keyset paging, the filtered Helps after the cursor, oldest first. */
-  private List<HelpView> helpsAfter(HelpFilter filter, Optional<HelpId> after, int count) {
+  private List<HelpView> helpsAfter(
+      HelpFilter filter, Optional<HelpId> after, Actor reader, int count) {
     return jdbc.sql(
             HELPS
                 + " where (cast(:provider as uuid) is null or h.provider_person = :provider)"
                 // INV-37: an answer has the type of its request
                 + " and (cast(:type as text) is null or r.type = :type)"
                 + " and (cast(:after as uuid) is null or h.id > :after)"
+                // SEC-18: a request's helps follow the request, before the limit
+                + " and h.help_request_id in "
+                + READABLE_REQUESTS
                 + " order by h.id limit :count")
+        .params(readerParameters(reader))
         .param("provider", filter.helpProvider().map(CookId::value).orElse(null))
         .param("type", filter.type().map(Enum::name).orElse(null))
         .param("after", after.map(HelpId::value).orElse(null))
@@ -228,21 +288,16 @@ class JdbcHelpRequestQueries implements HelpRequestQueries {
         Optional.ofNullable(rs.getString("rejection_note")));
   }
 
-  private boolean exists(HelpRequestId id) {
-    return jdbc.sql("select exists (select 1 from help_request where id = :id)")
-        .param("id", id.value())
-        .query(Boolean.class)
-        .single();
-  }
-
-  private Optional<HelpRequestView> readById(HelpRequestId id) {
+  private Optional<HelpRequestView> readById(HelpRequestId id, Actor reader) {
     List<AskedProvider> asked = askedProviders(id);
     List<Note> notes = notes(id);
-    List<PreviousNote> previousNotes = previousNotes(id);
+    List<PreviousNote> previousNotes = previousNotes(id, reader);
     Optional<HelpId> acceptedHelp = acceptedHelp(id);
     return jdbc.sql(
             "select requester, title, type, description, recipe, how_to_step, ingredient,"
-                + " ingredient_name, substitute_requirements, pictures, status"
+                + " ingredient_name, substitute_requirements, pictures, chef, review_of, occasion_name,"
+                + " occasion_at, occasion_utc_offset, occasion_guests, occasion_dietary_needs,"
+                + " occasion_budget, occasion_tastes, status"
                 + " from help_request where id = :id")
         .param("id", id.value())
         .query(
@@ -264,6 +319,11 @@ class JdbcHelpRequestQueries implements HelpRequestQueries {
                     rs.getString("ingredient_name"),
                     rs.getString("substitute_requirements"),
                     pictures(rs),
+                    Optional.ofNullable(rs.getObject("chef", UUID.class))
+                        .map(CookId::new)
+                        .orElse(null),
+                    occasion(rs),
+                    Optional.ofNullable(rs.getString("review_of")).map(URI::create),
                     asked,
                     HelpRequestStatus.valueOf(rs.getString("status")),
                     notes,
@@ -277,9 +337,25 @@ class JdbcHelpRequestQueries implements HelpRequestQueries {
     return Arrays.stream((String[]) rs.getArray("pictures").getArray()).map(URI::create).toList();
   }
 
+  // INV-27: only a meal-plan request has an Occasion, stored with the Cook's offset
+  private static Occasion occasion(ResultSet rs) throws SQLException {
+    if (rs.getObject("occasion_at") == null) {
+      return null;
+    }
+    return new OccasionColumns(
+            rs.getString("occasion_name"),
+            rs.getObject("occasion_at", OffsetDateTime.class).toInstant(),
+            rs.getString("occasion_utc_offset"),
+            rs.getInt("occasion_guests"),
+            Arrays.asList((String[]) rs.getArray("occasion_dietary_needs").getArray()),
+            rs.getBigDecimal("occasion_budget"),
+            rs.getString("occasion_tastes"))
+        .toOccasion();
+  }
+
   private List<AskedProvider> askedProviders(HelpRequestId id) {
     return jdbc.sql(
-            "select provider_type, deadline, state from asked_provider"
+            "select provider_type, provider, deadline, state from asked_provider"
                 + " where help_request_id = :id order by position")
         .param("id", id.value())
         .query(
@@ -287,6 +363,7 @@ class JdbcHelpRequestQueries implements HelpRequestQueries {
                 HelpRequestMapper.toDomain(
                     new AskedProviderRow(
                         rs.getString("provider_type"),
+                        rs.getObject("provider", UUID.class),
                         rs.getObject("deadline", OffsetDateTime.class).toInstant(),
                         rs.getString("state"))))
         .list();
@@ -308,16 +385,22 @@ class JdbcHelpRequestQueries implements HelpRequestQueries {
         .optional();
   }
 
-  /** SEC-14: of the notes of earlier requests only the most recent are shown, oldest first. */
-  private List<PreviousNote> previousNotes(HelpRequestId id) {
+  /**
+   * SEC-14: of the notes of earlier requests only the most recent are shown, oldest first; SEC-18:
+   * only from earlier requests the reader may read.
+   */
+  private List<PreviousNote> previousNotes(HelpRequestId id, Actor reader) {
     return jdbc.sql(
             "select * from ("
                 + NOTES_OF_EARLIER_REQUESTS_ABOUT_THE_SAME_STEP_INGREDIENT_OR_RECIPE
+                + " and earlier.id in "
+                + READABLE_REQUESTS
                 + " order by n.help_request_id desc, n.position desc"
                 + " limit :shown"
                 + ") recent order by help_request_id, position")
         .param("id", id.value())
         .param("shown", PREVIOUS_NOTES_SHOWN)
+        .params(readerParameters(reader))
         .query(
             (rs, n) ->
                 new PreviousNote(

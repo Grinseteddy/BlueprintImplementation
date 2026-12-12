@@ -20,6 +20,7 @@ import org.larder.cookingassistance.domain.helprequest.HelpType;
 import org.larder.cookingassistance.domain.helprequest.HowToStepId;
 import org.larder.cookingassistance.domain.helprequest.IngredientId;
 import org.larder.cookingassistance.domain.helprequest.Note;
+import org.larder.cookingassistance.domain.helprequest.Occasion;
 import org.larder.cookingassistance.domain.helprequest.ProviderState;
 import org.larder.cookingassistance.domain.helprequest.RecipeId;
 
@@ -108,6 +109,9 @@ public class InMemoryHelpRequestRepository implements HelpRequestRepository {
       HelpRequestStatus status,
       List<Help> helps,
       List<Note> notes,
+      CookId chef,
+      Occasion occasion,
+      Optional<URI> reviewOf,
       long version) {
 
     static Snapshot of(HelpRequest request, long storedVersion) {
@@ -127,6 +131,9 @@ public class InMemoryHelpRequestRepository implements HelpRequestRepository {
           request.status(),
           List.copyOf(request.helps()),
           List.copyOf(request.notes()),
+          request.chef(),
+          request.occasion(),
+          request.reviewOf(),
           storedVersion);
     }
 
@@ -147,6 +154,9 @@ public class InMemoryHelpRequestRepository implements HelpRequestRepository {
           status,
           helps,
           notes,
+          chef,
+          occasion,
+          reviewOf,
           version);
     }
   }
