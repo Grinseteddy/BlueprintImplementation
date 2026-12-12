@@ -21,7 +21,7 @@ user_stories:
       R4.E1, R4.E2, R4.E3, R5.E1, R5.E2, R5.E3, R6.E1, R6.E2, R7.E1, R7.E2, R7.E3, R7.E4]
   US-CA-04:
     examples: [R1.E1, R1.E2, R1.E3, R1.E4, R2.E1, R2.E2, R2.E3, R2.E4, R3.E1, R4.E1, R5.E1, R5.E2,
-      R6.E1, R6.E2, R7.E1, R8.E1, R9.E1, R9.E2, R9.E3, R9.E4, R9.E5]
+      R6.E1, R6.E2, R7.E1, R8.E1, R9.E1, R9.E2, R9.E3, R9.E4, R9.E5, S1.E1, S1.E2]
   US-CA-01a:
     examples: [R1.E1, R1.E2, R3.E1, R3.E2, R4.E1, R4.E2, R4.E3, R9.E1, R9.E2]
     planned_examples: {R3.E3: later, R5.E1: later, R5.E2: later}
