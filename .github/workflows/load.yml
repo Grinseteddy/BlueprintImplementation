@@ -54,7 +54,7 @@ jobs:
       LARDER_JWKS_URI: http://localhost:8090/jwks.json
       LARDER_PUBLIC_BASE_URL: http://localhost:8080
       GATLING: >-
-        ./mvnw -B -Pload -pl load-tests gatling:test
+        ./mvnw -B -Pload -pl load-tests io.gatling:gatling-maven-plugin:test
         -DbaseUrl=http://localhost:8080 -DbrokerHost=localhost
         -DbrokerUser=contract -DbrokerPassword=contract
     steps:

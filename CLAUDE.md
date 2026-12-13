@@ -19,7 +19,7 @@
 - Intent coverage: `python3 tools/coverage/intent_coverage.py docs/cooking-assistance/coverage/inventory-inc4.yaml .`
 - Spec compatibility (QS-15): `tools/contract/spec-compatibility.sh origin/main`; decided exceptions in
   `tools/contract/oasdiff-err-ignore.txt` (ADR0014), removed with the next spec change.
-- Load (QS-03, QS-11): module `load-tests` under profile `load`, `./mvnw -Pload -pl load-tests gatling:test`
+- Load (QS-03, QS-11): module `load-tests` under profile `load`, `./mvnw -Pload -pl load-tests io.gatling:gatling-maven-plugin:test`
   against a running service (see `.github/workflows/load.yml`); never while the slow suite runs. Tokens:
   `python3 tools/contract/test_identity.py identity --premium --chef-token chef-token.txt > token.txt`, then
   `-Dtoken="$(cat token.txt)" -DchefToken="$(cat chef-token.txt)"` (without them the meal-plan commands fail).

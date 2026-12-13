@@ -1,8 +1,10 @@
-# The one build command on every push and pull request (ADR0018, QS-16: under 10 minutes).
+# The one build command on every pull request and every push to main (ADR0018, QS-16: under 10 minutes);
+# a PR branch runs it once, not twice.
 name: verify
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
