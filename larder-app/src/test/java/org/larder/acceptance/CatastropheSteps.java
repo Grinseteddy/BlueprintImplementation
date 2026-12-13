@@ -703,4 +703,48 @@ public class CatastropheSteps {
     driver.noMessage(timedOutQueue);
     assertThat(statusOfLenasRequest()).as("after the deadline").isEqualTo("ANSWERED");
   }
+
+  // S1 (INV-40, step 3 r31): texts are not blank; the spec's non-blank pattern refuses them (step 4
+  // r28)
+
+  @When("Lena asks the Community about her burnt roast chicken with the title {string}")
+  public void lenaAsksWithTheTitle(String title) {
+    lenaAsksWithoutRecipe(title, BURNT_ON_THE_BOTTOM, "COMMUNITY");
+  }
+
+  @Then("the catastrophe request is refused, the title is missing")
+  public void refusedTheTitleIsMissing() {
+    assertThat(lastResponse.getStatusCode().value()).isEqualTo(400);
+    assertThat(lastResponse.getBody()).contains("\"code\":\"VALIDATION_FAILED\"", "/title");
+  }
+
+  @When("Jonas answers with the explanation {string}")
+  public void jonasAnswersWithTheExplanation(String explanation) {
+    lastResponse =
+        driver.post(
+            "/help-requests/" + lenasRequest() + "/helps",
+            HelpRequests.JONAS,
+            "cook,community",
+            """
+            {"answerTitle":"Save the chicken","helpProviderType":"COMMUNITY",
+             "answer":{"answerType":"STEPS_TO_MITIGATE_CATASTROPHE","recipe":"%s",
+                       "explanation":"%s"}}"""
+                .formatted(HelpRequests.ROAST_CHICKEN.value(), explanation));
+  }
+
+  @Then("his answer is refused, the explanation is missing")
+  public void refusedTheExplanationIsMissing() {
+    assertThat(lastResponse.getStatusCode().value()).isEqualTo(400);
+    assertThat(lastResponse.getBody())
+        .contains("\"code\":\"VALIDATION_FAILED\"", "/answer/explanation");
+  }
+
+  @Then("no answer is saved")
+  public void noAnswerIsSaved() {
+    ResponseEntity<String> helps =
+        driver.get("/help-requests/" + lenasRequest() + "/helps", HelpRequests.LENA, "cook");
+    assertThat(driver.json(helps).get("items")).isEmpty();
+    driver.noMessage(providedQueue);
+    assertThat(statusOfLenasRequest()).isEqualTo("OPEN");
+  }
 }

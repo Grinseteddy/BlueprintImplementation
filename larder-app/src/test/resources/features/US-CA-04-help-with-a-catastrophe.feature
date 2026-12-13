@@ -149,3 +149,18 @@ Feature: As a Cook, I want to ask a help provider for help with my kitchen catas
       Given Lena asked the Community about her burnt roast chicken at 18:40
       When Jonas answers at 18:54
       Then Jonas's answer counts
+
+  Rule: S1 — Texts are not blank (INV-40, added in step 3 r31)
+
+    @B4-S01 @INV-40 @S1.E1
+    Scenario: Lena asks for help with the title "   "
+      When Lena asks the Community about her burnt roast chicken with the title "   "
+      Then the catastrophe request is refused, the title is missing
+      And no catastrophe request is sent
+
+    @B4-S02 @INV-40 @S1.E2
+    Scenario: Jonas answers with the explanation "  "
+      Given Lena asked for help with her burnt roast chicken
+      When Jonas answers with the explanation "  "
+      Then his answer is refused, the explanation is missing
+      And no answer is saved

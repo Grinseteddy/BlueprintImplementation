@@ -91,7 +91,7 @@ Aggregate candidates: **Help Request** (the "Help request <type>" business objec
 | Slice | Trigger | Command | Aggregate (candidate) | Event(s) | RM consulted | RM updated |
 |---|---|---|---|---|---|---|
 | B1-S01 | Cook | Request help meal plan | Help Request (Meal plan) | Help requested | Recipe | Help request Meal plan |
-| B1-S02 | Cook / Chef / community; Grandma Avatar (external) | Provide Help | Help (Meal plan) | Help provided | Help request Meal plan | Help Meal plan |
+| B1-S02 | Cook / Chef / community; Grandma Avatar (external) | Provide Help | Help (Meal plan); as built: Chef only, on Help Request (D1; see §4 and the note below it) *(step 1 revision, 2026-12-12, reverse check of increment 4)* | Help provided | Help request Meal plan | Help Meal plan |
 | B1-S03 | Cook; system (time — "takes too long") | Cancel help request | Help Request | Help request cancelled | Help request Meal plan | Help request Meal plan |
 | B2-S01 | Cook | Request help ingredients | Help Request (Ingredients) | Help requested | Recipe Ingredient | Help request Ingredient |
 | B2-S02 | Cook / community; Grandma Avatar | Provide Help | Help (Substitutions) | Help provided | Help request Ingredient | Help Substitutions |
@@ -121,18 +121,20 @@ Decisions:
 
 | Slice | Board | Trigger | Command | Aggregate (candidate) | Event(s) | Source | User stories |
 |---|---|---|---|---|---|---|---|
-| B3-S01 | B3 | Cook | Request help Preparation step | Help Request | Help requested | board | US-CA-03 |
-| B3-S02 | B3 | Cook / community; Grandma Avatar (external, via broker) | Provide Help | Help | Help provided | board | US-CA-03 |
-| B3-S03 | B3 | Cook | Cancel help request | Help Request | Help request cancelled | board (all 4 boards, merged) | US-CA-03, US-CA-02, US-CA-04, US-CA-01c |
-| B3-S04 | B3 | Cook | Accept help | Help Request | Help accepted (HelpAccepted, step 4) | **added** (rule sticky "Cook can accept the answer"; Example Maps) | US-CA-03, US-CA-02, US-CA-04, US-CA-01b |
+| B3-S01 | B3 | Cook | Request help Preparation step (`RequestHelpWithPreparationStep`) | Help Request | Help requested | board | US-CA-03 |
+| B3-S02 | B3 | Cook / community; Grandma Avatar (external, via broker) | Provide Help | Help Request (Help is an entity in it, D1) | Help provided | board | US-CA-03 |
+| B3-S03 | B3 | Cook | Cancel help request | Help Request | Help request cancelled | board (all 4 boards, merged) | US-CA-03, US-CA-02, US-CA-04, US-CA-01a, US-CA-01b, US-CA-01c (inferred, no trace) *(step 1 revision, 2026-12-12, reverse check of increment 4)* |
+| B3-S04 | B3 | Cook | Accept help | Help Request | Help accepted (HelpAccepted, step 4) | **added** (rule sticky "Cook can accept the answer"; Example Maps) | US-CA-03, US-CA-02, US-CA-04, US-CA-01a, US-CA-01b |
 | B3-S05 | B3 | Cook | Reject help (resend with note, new deadline; a Menu with no time left is cancelled instead, INV-35) | Help Request | Help rejected (HelpRejected, step 4) | **added** (Example Maps only) | US-CA-03, US-CA-02, US-CA-04, US-CA-01b, US-CA-01c |
-| B3-S06 | B3 | time (automation) | Time out help request | Help Request | Help request timed out (HelpRequestTimedOut, step 4) | **added** (rule "System cancels request when answer takes too long"; hotspot Define timeouts) | US-CA-03, US-CA-02, US-CA-04, US-CA-01c |
-| B2-S01 | B2 | Cook | Request help ingredients | Help Request | Help requested | board | US-CA-02 |
-| B2-S02 | B2 | Cook / community; Grandma Avatar | Provide Help | Help | Help provided | board | US-CA-02 |
-| B4-S01 | B4 | Cook | Request help Catastrophe | Help Request | Help requested | board | US-CA-04 |
-| B4-S02 | B4 | Cook / community; Grandma Avatar | Provide Help | Help | Help provided | board | US-CA-04 |
-| B1-S01 | B1 | Cook (premium) | Request help meal plan | Help Request | Help requested | board | US-CA-01a |
-| B1-S02 | B1 | Chef (Grandma Avatar menu reviewed by Chef) | Provide Help | Help | Help provided | board | US-CA-01b |
+| B3-S06 | B3 | time (automation; `TimeOutPolling`) | Time out help request (`TimeOutDueHelpRequests`) | Help Request | Help request timed out (HelpRequestTimedOut, step 4) | **added** (rule "System cancels request when answer takes too long"; hotspot Define timeouts) | US-CA-03, US-CA-02, US-CA-04, US-CA-01a, US-CA-01b, US-CA-01c |
+| B2-S01 | B2 | Cook | Request help ingredients (`RequestHelpWithIngredient`) | Help Request | Help requested | board | US-CA-02, US-CA-01b (a substitute request never goes to the Chef, R2.E3) |
+| B2-S02 | B2 | Cook / community; Grandma Avatar | Provide Help | Help Request (D1) | Help provided | board | US-CA-02 |
+| B4-S01 | B4 | Cook | Request help Catastrophe (`RequestHelpWithCatastrophe`) | Help Request | Help requested | board | US-CA-04 |
+| B4-S02 | B4 | Cook / community; Grandma Avatar | Provide Help | Help Request (D1) | Help provided | board | US-CA-04, US-CA-01b (an unknown stored answer type is refused, AnswerJsonMapperTest) *(step 1 revision, 2026-12-12, reverse check of increment 4)* |
+| B1-S01 | B1 | Cook (premium); the review of a Grandma Avatar Menu is requested here (INV-33, `reviewOf`) | Request help meal plan (`RequestHelpWithMealPlan`) | Help Request | Help requested | board | US-CA-01a, US-CA-01b (R6, INV-33 review), US-CA-01c (first deadline, R8) |
+| B1-S02 | B1 | Chef | Provide Help | Help Request (D1) | Help provided | board | US-CA-01b, US-CA-01a, US-CA-01c |
+
+*(step 1 revision, 2026-12-12, reverse check of increment 4)* Provide Help targets Help Request (decision D1); use case names in brackets; story links widened to what the feature tags and test traces show; the review of a Grandma Avatar Menu is asked for in B1-S01, not B1-S02.
 
 Story order per board:
 - B3: US-CA-03
@@ -169,7 +171,7 @@ US-CA-01 is split along its Example Map rules. The parent's "so that" is kept ve
 | Domain | Help Request guards: one numbered step of one recipe, text only, never a Chef |
 | Database | Help Request, Help |
 | Outbox → RabbitMQ out | HelpRequestCreated |
-| RabbitMQ in | HelpProvided (Grandma Avatar answer) → Provide Help |
+| RabbitMQ in | GrandmaHelpProvided (Grandma Avatar answer) → Provide Help *(step 1 revision, 2026-12-12, reverse check of increment 4)* |
 | Read model | Help request Preparation step (Help Preparation step: increment 1, with listHelpsOfHelpRequest; increment 0 shows the answer in the published HelpProvided) |
 
 Layers not reached: none. *(Read model row corrected 2026-11-01, reverse check of increment 0.)*
@@ -184,4 +186,4 @@ Open: does the skeleton validate the recipe step against Recipe Catalog, or take
 | 1 | Board: Help with a preparation step — rest of US-CA-03; B3-S03 to S06 |
 | 2 | Board: Help with ingredient substitution — US-CA-02 |
 | 3 | Board: Help with a catastrophe — US-CA-04 |
-| 4 | Board: Help with a meal plan — US-CA-01a, US-CA-01b, US-CA-01c |
+| 4 | Board: Help with a meal plan — US-CA-01a, US-CA-01b, US-CA-01c. Planned, not in increment 4: US-CA-01a R3.E3 (premium end: needs a Cook Profile contract), R5.E1, R5.E2 (INV-30: no Chef calendar); US-CA-01b R6.E2 (the review option is the client's), R7.E4, R7.E5 (passing on to another Chef goes with INV-30); US-CA-01c R8.E3–R8.E5 (another Chef suggested or taken goes with INV-30) *(step 1 revision, 2026-12-12, reverse check of increment 4)* |
