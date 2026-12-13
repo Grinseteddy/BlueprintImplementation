@@ -27,7 +27,14 @@ jobs:
           path: ~/.m2/wrapper
           key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
       - name: Maven of the wrapper, with retries (the wrapper downloads once and does not retry)
-        run: ./mvnw -B -q --version || (sleep 10 && ./mvnw -B -q --version) || (sleep 30 && ./mvnw -B -q --version)
+        run: |
+          for wait in 0 10 30 60 120; do
+            sleep "$wait"
+            ./mvnw -B -q --version && exit 0
+            # the HTTP status Maven Central answered, for the log (wget in the wrapper is quiet)
+            curl -sI "$(sed -n 's/^distributionUrl=//p' .mvn/wrapper/maven-wrapper.properties)" | head -1 || true
+          done
+          exit 1
       - name: QS-04 and QS-05 (the fault-injection group only, indicative on test containers)
         run: >-
           ./mvnw -B verify -pl larder-app -am -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false
