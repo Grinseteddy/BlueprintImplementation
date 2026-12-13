@@ -69,6 +69,8 @@ jobs:
         with:
           path: ~/.m2/wrapper
           key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+      - name: Maven of the wrapper, with retries (the wrapper downloads once and does not retry)
+        run: ./mvnw -B -q --version || (sleep 10 && ./mvnw -B -q --version) || (sleep 30 && ./mvnw -B -q --version)
       - name: Build the service
         run: ./mvnw -B -DskipTests package
       - name: The Grandma Avatar's exchange, owned by another context

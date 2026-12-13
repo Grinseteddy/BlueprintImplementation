@@ -28,6 +28,8 @@ jobs:
         with:
           path: ~/.m2/wrapper
           key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+      - name: Maven of the wrapper, with retries (the wrapper downloads once and does not retry)
+        run: ./mvnw -B -q --version || (sleep 10 && ./mvnw -B -q --version) || (sleep 30 && ./mvnw -B -q --version)
       - name: SpotBugs with FindSecBugs, high-confidence findings fail the job
         run: ./mvnw -B -Psecurity -DskipTests -DskipITs verify
       - name: Reports
@@ -54,6 +56,8 @@ jobs:
         with:
           path: ~/.m2/wrapper
           key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+      - name: Maven of the wrapper, with retries (the wrapper downloads once and does not retry)
+        run: ./mvnw -B -q --version || (sleep 10 && ./mvnw -B -q --version) || (sleep 30 && ./mvnw -B -q --version)
       - name: Restore NVD data
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:

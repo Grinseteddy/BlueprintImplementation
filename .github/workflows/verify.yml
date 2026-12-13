@@ -26,6 +26,8 @@ jobs:
         with:
           path: ~/.m2/wrapper
           key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+      - name: Maven of the wrapper, with retries (the wrapper downloads once and does not retry)
+        run: ./mvnw -B -q --version || (sleep 10 && ./mvnw -B -q --version) || (sleep 30 && ./mvnw -B -q --version)
       - name: Build, format and Error Prone checks, fast and slow suites (Testcontainers), Spectral lint of both specs (ADR0018)
         run: ./mvnw -B verify
       - name: Intent coverage of the increment (gaps fail the build)

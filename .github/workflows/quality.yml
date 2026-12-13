@@ -26,6 +26,8 @@ jobs:
         with:
           path: ~/.m2/wrapper
           key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+      - name: Maven of the wrapper, with retries (the wrapper downloads once and does not retry)
+        run: ./mvnw -B -q --version || (sleep 10 && ./mvnw -B -q --version) || (sleep 30 && ./mvnw -B -q --version)
       - name: QS-04 and QS-05 (the fault-injection group only, indicative on test containers)
         run: >-
           ./mvnw -B verify -pl larder-app -am -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false
