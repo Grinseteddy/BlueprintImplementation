@@ -32,7 +32,8 @@ final class AnswerMessageMapper {
               explanation.recipe().value(),
               explanation.howToStep().value(),
               explanation.description(),
-              explanation.images().stream().map(URI::toString).toList(),
+              OptionalArrays.absentWhenEmpty(
+                  explanation.images().stream().map(URI::toString).toList()),
               null);
       case org.larder.cookingassistance.domain.helprequest.Substitutes substitutes ->
           new Substitutes(
@@ -46,7 +47,8 @@ final class AnswerMessageMapper {
               // INV-37: a mitigation may name no recipe
               mitigation.recipe() == null ? null : mitigation.recipe().value(),
               mitigation.explanation(),
-              mitigation.images().stream().map(URI::toString).toList(),
+              OptionalArrays.absentWhenEmpty(
+                  mitigation.images().stream().map(URI::toString).toList()),
               null);
       case org.larder.cookingassistance.domain.helprequest.MenuProposal menu ->
           new MenuProposal(
