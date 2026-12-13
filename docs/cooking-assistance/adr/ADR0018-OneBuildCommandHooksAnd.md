@@ -31,3 +31,7 @@ AP0005
 
 ## Quality scenarios
 QS-16, QS-15
+
+## Addition (2026-12-13, decided by the user — backlog #28)
+
+- **`verify` runs on every pull request and on every push to `main`**; a push to another branch runs it only through its pull request, so a PR commit runs `verify` once, not twice. Reason: the duplicate run doubled the Maven Central downloads, and on PR #12 the push run failed alone on a refused download.
