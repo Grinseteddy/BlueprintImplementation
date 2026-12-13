@@ -289,6 +289,8 @@ Planned list closed in step 15 (user 2026-12-12): every open item handed on to a
 | 24 | Operations: dead-letter replay tool; outbox poller `LARDER_*` variables not in README; Hikari timeouts; QS-03 production, QS-06, QS-14 alert routing; manual security run on main | inc 0–1 | ops | operations | — |
 | 25 | Upstream wording: graph R5.E2/R7 and Ex_EM01_R7_E6/R8_E5 differ; Recipe Catalog L3; Grandma Avatar names | inc 0–4 | open question | user / other owners | — |
 | 26 | Noted only: O-16, O-17, O-20, O-21 | inc 4 | note | — | — |
+| 27 | `load.yml` calls `gatling:test` by its prefix, which Maven resolves from plugin-group metadata on Maven Central; refused metadata failed the load job on PR #12 before any load ran. Call `io.gatling:gatling-maven-plugin:test` (version from `load-tests/pom.xml`), also in README and CLAUDE.md | PR #12 CI, 2026-12-13 | tooling (CI) | user / a later run | re-run sufficed (user, 2026-12-13) |
+| 28 | `verify.yml` runs on `push` and `pull_request`, so every commit of a PR branch runs `verify` twice (twice the Maven Central downloads; the push run failed alone on PR #12). Limit `push` to `main` | PR #12 CI, 2026-12-13 | tooling (CI) | user / a later run | not decided at the time |
 
 Added in step 15 (code, comment-only): `// slice:` trace comments in domain event classes are narrower
 than the traces (HelpRequested, HelpProvided without B1; HelpRequestTimedOut without US-CA-04,
