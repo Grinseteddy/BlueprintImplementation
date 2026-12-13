@@ -21,6 +21,11 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      - name: Maven of the wrapper from the cache (a failed download on the runner broke three CI runs)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.m2/wrapper
+          key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
       - name: QS-04 and QS-05 (the fault-injection group only, indicative on test containers)
         run: >-
           ./mvnw -B verify -pl larder-app -am -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false

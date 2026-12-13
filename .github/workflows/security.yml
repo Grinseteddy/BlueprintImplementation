@@ -23,6 +23,11 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      - name: Maven of the wrapper from the cache (a failed download on the runner broke three CI runs)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.m2/wrapper
+          key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
       - name: SpotBugs with FindSecBugs, high-confidence findings fail the job
         run: ./mvnw -B -Psecurity -DskipTests -DskipITs verify
       - name: Reports
@@ -44,6 +49,11 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      - name: Maven of the wrapper from the cache (a failed download on the runner broke three CI runs)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.m2/wrapper
+          key: maven-wrapper-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
       - name: Restore NVD data
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
