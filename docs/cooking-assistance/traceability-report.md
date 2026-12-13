@@ -250,7 +250,8 @@ Known risk: OutboxBacklogMetricIT failed in 2 of ~11 full runs on PR #10 (cause 
 | 1 | #4 (steps 6–12), #5 (step 13), #6 (step 14) | green on #6 (verify, Schemathesis, Dependency-Check, SpotBugs + FindSecBugs) | merged 2026-11-08 |
 | 2 | #7 (steps 6–11), #8 (step 12), #9 (steps 13–14) | all green on #8 and #9 (verify ×2, schemathesis, gatling, spec-diff, Dependency-Check, SpotBugs) | merged 2026-11-12 (e9fcdf0) |
 | 3 | #10 | all green (verify ×2 after a runner Maven-download re-run; schemathesis after step 9 r2; gatling, spec-diff, Dependency-Check, SpotBugs) | merged 2026-11-26 (b305dd1) |
-| 4 | #11 at 21a55af | all green (verify ×2, schemathesis, gatling, spec-diff, Dependency-Check, SpotBugs) after two CI-only fixes: Hypothesis pin 6.170.17 (cf3a7c6), `spring.test.context.cache.pause=never` (21a55af) | open at the time of writing; merge by the user |
+| 4 | #11 at 21a55af | all green (verify ×2, schemathesis, gatling, spec-diff, Dependency-Check, SpotBugs) after two CI-only fixes: Hypothesis pin 6.170.17 (cf3a7c6), `spring.test.context.cache.pause=never` (21a55af) | merged 2026-12-12 (266f2b6, at cba1fd3) |
+| step 15 | #12 (the four step 15 commits, plus CI: Maven of the wrapper cached, its download retried with backoff and HTTP status) | all green at 660ef83 after re-runs of runner Maven-download failures (Dependency-Check, verify on push, gatling plugin metadata) | merged 2026-12-13 (b339467) |
 
 Definition of Done: met in every increment, with one waiver recorded at inc 0 (2026-11-02, user):
 "all hooks pass" — the pre-commit hooks stay uninstalled by the user's choice; the same checks run in
