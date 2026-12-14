@@ -44,12 +44,18 @@ import org.larder.cookingassistance.domain.helprequest.SubstituteRequirementsReq
 import org.larder.cookingassistance.domain.helprequest.TooManyPictures;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.ConversionNotSupportedException;
+import org.springframework.core.MethodParameter;
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.TransactionSystemException;
+import org.springframework.validation.BeanPropertyBindingResult;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.method.annotation.ExceptionHandlerMethodResolver;
@@ -298,6 +304,68 @@ class ProblemDetailsAdviceTest {
 
     assertThat(problem.getStatus()).isEqualTo(400);
     assertThat(problem.getProperties()).containsEntry("code", "VALIDATION_FAILED");
+  }
+
+  @DisplayName(
+      "the generated DTO's bean validation refuses title (must not be null) -> 400 VALIDATION_FAILED, detail names the field and its violation -- B3-S01 US-CA-03 op createHelpRequest (backlog #10)")
+  @Test
+  void beanValidationFailureNamesTheViolation() throws Exception {
+    ResponseEntity<Object> response =
+        beanValidationRefused(new FieldError("helpRequest", "title", "must not be null"));
+
+    ProblemDetail problem = (ProblemDetail) response.getBody();
+    assertThat(response.getStatusCode().value()).isEqualTo(400);
+    assertThat(problem.getProperties()).containsEntry("code", "VALIDATION_FAILED");
+    assertThat(problem.getDetail()).isEqualTo("title: must not be null");
+  }
+
+  @DisplayName(
+      "bean validation refuses title and description -> detail names both, sorted by field, joined with '; ' -- B3-S01 US-CA-03 op createHelpRequest (backlog #10)")
+  @Test
+  void beanValidationFailuresAreNamedInFieldOrder() throws Exception {
+    ResponseEntity<Object> response =
+        beanValidationRefused(
+            new FieldError("helpRequest", "title", "must not be null"),
+            new FieldError("helpRequest", "description", "size must be between 1 and 4000"));
+
+    assertThat(((ProblemDetail) response.getBody()).getDetail())
+        .isEqualTo("description: size must be between 1 and 4000; title: must not be null");
+  }
+
+  @DisplayName(
+      "bean validation refuses a title -> detail does not repeat the rejected value -- B3-S01 US-CA-03 op createHelpRequest OWASP-A09 (backlog #10)")
+  @Test
+  void beanValidationDetailDoesNotRepeatTheRejectedValue() throws Exception {
+    ResponseEntity<Object> response =
+        beanValidationRefused(
+            new FieldError(
+                "helpRequest",
+                "title",
+                "secret text",
+                false,
+                null,
+                null,
+                "size must be between 1 and 3"));
+
+    assertThat(((ProblemDetail) response.getBody()).getDetail())
+        .isEqualTo("title: size must be between 1 and 3")
+        .doesNotContain("secret text");
+  }
+
+  /** The advice's answer when the generated DTO's bean validation reports {@code errors}. */
+  private static ResponseEntity<Object> beanValidationRefused(FieldError... errors)
+      throws Exception {
+    BeanPropertyBindingResult result = new BeanPropertyBindingResult(new Object(), "helpRequest");
+    for (FieldError error : errors) {
+      result.addError(error);
+    }
+    MethodParameter body = new MethodParameter(String.class.getMethod("valueOf", Object.class), 0);
+    return new ProblemDetailsAdvice()
+        .handleMethodArgumentNotValid(
+            new MethodArgumentNotValidException(body, result),
+            new HttpHeaders(),
+            HttpStatus.BAD_REQUEST,
+            new ServletWebRequest(new MockHttpServletRequest()));
   }
 
   @DisplayName(
