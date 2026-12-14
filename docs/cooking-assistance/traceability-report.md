@@ -273,7 +273,7 @@ Planned list closed in step 15 (user 2026-12-12): every open item handed on to a
 | 8 | Unbound send channel holds later messages; relay ERROR flood (O-14) | inc 1–4 | defect risk / ops | step 5 (ADR0015) or operations | — |
 | 9 | Error contract gaps: NoHelpProviderChosen code; `provideHelp` 422 VALIDATION_FAILED unlisted; 7 unlisted codes; container problems P1–P3; Tomcat `Allow` on 405; transport-error titles | inc 0–2 | open question | step 4 | — |
 | 10 | 400 from the generated DTO's bean validation has no detail | inc 4 step 9 | defect risk | step 9, test-first | — |
-| 11 | AnswerMessageMapper writes `images []` (house rule: absent) | inc 4 step 10 | defect | step 10, test-first | — |
+| 11 | AnswerMessageMapper writes `images []` (house rule: absent) | inc 4 step 10 | defect | step 10, test-first | done 2026-12-13 (test-first: OutboxEventMapperTest T11a/T11b; OptionalArrays in adapter.out.persistence) |
 | 12 | `readById` builds `new RecipeId(...)` unconditionally; mitigation recipe as Optional | inc 2–3 | defect risk | steps 6, 7, 11 | — |
 | 13 | Wire/spec types: budget as Double on the wire, read side renders 100000.00 as 100000.0 (O-18); networknt `multipleOf` defect; closed enums; AsyncAPI 3.1.0 vs Modelina | inc 1–4 | open question / tooling | step 4 | — |
 | 14 | QS-15 major-version route with 6 months' deprecation; remove the INV-40 lines from `oasdiff-err-ignore.txt` with the next spec change; oasdiff R-1, R-2 | inc 2–4 | tooling | steps 4, 5, 12 | — |

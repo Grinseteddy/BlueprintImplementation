@@ -193,7 +193,7 @@ final class OutboxEventMapper {
         occasion.name(),
         occasion.dateTime(),
         occasion.guests(),
-        absentWhenEmpty(occasion.dietaryNeeds()),
+        OptionalArrays.absentWhenEmpty(occasion.dietaryNeeds()),
         occasion.budget() == null ? null : occasion.budget().doubleValue(),
         occasion.tastes(),
         null);
@@ -206,12 +206,7 @@ final class OutboxEventMapper {
 
   // INV-20: a catastrophe request's pictures, in order; absent when there are none
   private static List<String> pictures(List<URI> pictures) {
-    return absentWhenEmpty(pictures.stream().map(URI::toString).toList());
-  }
-
-  /** The spec's optional arrays: absent when there is nothing to show, never empty or null. */
-  private static <T> List<T> absentWhenEmpty(List<T> items) {
-    return items.isEmpty() ? null : items;
+    return OptionalArrays.absentWhenEmpty(pictures.stream().map(URI::toString).toList());
   }
 
   private static OffsetDateTime utc(Instant instant) {

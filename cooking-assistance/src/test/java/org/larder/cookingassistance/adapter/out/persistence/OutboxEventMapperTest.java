@@ -22,13 +22,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.larder.cookingassistance.adapter.messaging.AsyncApiContract;
+import org.larder.cookingassistance.domain.helprequest.CatastropheMitigation;
 import org.larder.cookingassistance.domain.helprequest.Course;
+import org.larder.cookingassistance.domain.helprequest.HelpProvider;
 import org.larder.cookingassistance.domain.helprequest.HelpProviderType;
 import org.larder.cookingassistance.domain.helprequest.HelpRequest;
 import org.larder.cookingassistance.domain.helprequest.HelpRequestEvent;
 import org.larder.cookingassistance.domain.helprequest.Meal;
 import org.larder.cookingassistance.domain.helprequest.MenuProposal;
 import org.larder.cookingassistance.domain.helprequest.Occasion;
+import org.larder.cookingassistance.domain.helprequest.PreparationStepExplanation;
 import org.larder.cookingassistance.domain.helprequest.RecipeId;
 import org.larder.cookingassistance.domain.helprequest.Substitute;
 import org.larder.cookingassistance.domain.helprequest.SubstituteIngredient;
@@ -484,6 +487,57 @@ class OutboxEventMapperTest {
 
     assertThat(answer.has("recipe")).isFalse();
     assertNoNulls(answer);
+  }
+
+  @DisplayName(
+      "HelpProvided with Grandma's explanation of step 4 without images -> answer with exactly answerType, recipe, howToStep, description (no images field, not []), no null field, valid against the spec -- B3-S02 US-CA-03 INV-04 AsyncAPI HelpProvided PreparationStepExplanation (images optional: absent when none, backlog #11)")
+  @Test
+  void anExplanationWithoutImagesHasNoImagesField() throws Exception {
+    HelpRequest request = HelpRequests.lenaAsksAboutStep4(HelpProviderType.GRANDMA_AVATAR);
+    request.pullEvents();
+    request.provideHelp(
+        HelpRequests.HELP_ID,
+        HelpProvider.grandmaAvatar(),
+        "Butter in a thin stream",
+        new PreparationStepExplanation(
+            HelpRequests.HOLLANDAISE,
+            HelpRequests.STEP_4,
+            "Add the butter in a thin stream",
+            List.of()),
+        HelpRequests.FRIDAY_18_10);
+
+    JsonNode payload = payloadOf(request.pullEvents().getFirst());
+
+    assertThat(fieldNames(payload.get("answer")))
+        .containsExactlyInAnyOrder("answerType", "recipe", "howToStep", "description");
+    assertNoNulls(payload);
+    assertThat(new AsyncApiContract().violations("HelpProvidedPayload", payload)).isEmpty();
+  }
+
+  @DisplayName(
+      "HelpProvided with Grandma's mitigation without images -> answer with exactly answerType, recipe, explanation (no images field, not []), no null field, valid against the spec -- B4-S02 US-CA-04 INV-22 AsyncAPI HelpProvided CatastropheMitigation (images optional: absent when none, backlog #11)")
+  @Test
+  void aMitigationWithoutImagesHasNoImagesField() throws Exception {
+    HelpRequest request =
+        HelpRequests.lenaAsksAboutBurntChicken(
+            Optional.of(HelpRequests.ROAST_CHICKEN), List.of(), HelpProviderType.GRANDMA_AVATAR);
+    request.pullEvents();
+    request.provideHelp(
+        HelpRequests.HELP_ID,
+        HelpProvider.grandmaAvatar(),
+        "Save the chicken",
+        new CatastropheMitigation(
+            HelpRequests.ROAST_CHICKEN,
+            "Cut off the black skin and serve it with a sauce",
+            List.of()),
+        Clock.offset(HelpRequests.SATURDAY_18_40, Duration.ofMinutes(4)));
+
+    JsonNode payload = payloadOf(request.pullEvents().getFirst());
+
+    assertThat(fieldNames(payload.get("answer")))
+        .containsExactlyInAnyOrder("answerType", "recipe", "explanation");
+    assertNoNulls(payload);
+    assertThat(new AsyncApiContract().violations("HelpProvidedPayload", payload)).isEmpty();
   }
 
   // B1-S02: Provide a Menu (increment 4)
