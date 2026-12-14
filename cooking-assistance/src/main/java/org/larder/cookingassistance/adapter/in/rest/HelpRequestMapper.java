@@ -169,7 +169,7 @@ final class HelpRequestMapper {
                     .collect(Collectors.toSet()),
                 asked,
                 HelpRequestStatus.fromValue(view.status().name()))
-            .recipe(view.recipe().value())
+            .recipe(view.recipe() == null ? null : view.recipe().value())
             .howToStep(view.howToStep() == null ? null : view.howToStep().value())
             .ingredient(view.ingredient() == null ? null : view.ingredient().value())
             .ingredientName(view.ingredientName())
