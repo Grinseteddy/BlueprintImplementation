@@ -264,7 +264,7 @@ Planned list closed in step 15 (user 2026-12-12): every open item handed on to a
 | # | Item | Origin | Kind | Owner | Why open |
 |---|---|---|---|---|---|
 | 1 | INV-28 premium end closes an open meal-plan request (@planned 01a R3.E3); Cook Profile contract | inc 4 gate | feature | later run step 1/4 | waits for the Cook Profile contract; confirmed 2026-12-14 (user): no profile manager yet, premium stays the token claim (ADR0012), premium-end events come with the profile manager |
-| 2 | INV-30 Chef availability/time zone; `nextChef` (501, O-15); meal plan to any UUID (O-13); @planned 01a R5.E1–E2, 01b R7.E4–E5, 01c R8.E3–E5; no active Menu time-out scenario | inc 4 | feature | later run step 1 | no Chef calendar contract |
+| 2 | INV-30 Chef availability/time zone; `nextChef` (501, O-15); meal plan to any UUID (O-13); @planned 01a R5.E1–E2, 01b R7.E4–E5, 01c R8.E3–E5; no active Menu time-out scenario | inc 4 | feature | later run step 1 | no Chef calendar contract; partly done 2026-12-14 (user): active scenario for the Menu time-out (R8.E3 time-out part; "Ana suggested" stays planned), OpenAPI 1.0.24 says nextChef is planned and answered 501 (O-15); the rest waits for a Chef directory |
 | 3 | @planned 01b R6.E2 (review option is the client's); R6.E1 asserts `reviewOf`, not Marco as recipient | inc 4 | open question / test hygiene | step 3 | — |
 | 4 | QS-12 (Cook deregistered, erasure) and QS-13 (audit trail) — no slice | inc 1–2 | feature | later run step 1 | — |
 | 5 | O-9 blank Occasion texts; O-10 guests/servings bounds; a Cook addressing a meal plan to themself; O-12 second Menu before a rejection | inc 4 | open question | step 3 | — |
