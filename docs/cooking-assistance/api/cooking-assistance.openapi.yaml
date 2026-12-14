@@ -9,7 +9,7 @@ info:
 
     Clients must be tolerant readers: ignore unknown fields and handle unknown enum values
     (status, type and error codes can grow in later minor versions).
-  version: 1.0.23
+  version: 1.0.24
   contact:
     name: Annegret Junker
     email: annegret.junker@larder.org
@@ -346,7 +346,8 @@ paths:
         A menu rejected with no time left before 24 h before the Occasion is sent to nobody again
         and is cancelled (INV-35).
         For a menu request the requester may pass the request on to another available chef (nextChef),
-        who does not see the rejected menu.
+        who does not see the rejected menu — planned (INV-30): until a Chef directory exists, a rejection
+        with nextChef is answered with 501 NOT_IMPLEMENTED.
         Only the requester may reject (403 NOT_REQUESTER); the request must be ANSWERED (409 INVALID_STATE).
         A caller who may not read the request (SEC-18) gets 404 NOT_FOUND as for an unknown id (ADR0013, SEC-26); the 403 and 409 answers are for callers who may read it.
       security:
@@ -507,8 +508,8 @@ components:
       description: Version of the API the client was built against.
       schema:
         type: string
-        default: "1.0.23"
-        enum: ["1.0.0", "1.0.1", "1.0.2", "1.0.3", "1.0.4", "1.0.5", "1.0.6", "1.0.7", "1.0.8", "1.0.9", "1.0.10", "1.0.11", "1.0.12", "1.0.13", "1.0.14", "1.0.15", "1.0.16", "1.0.17", "1.0.18", "1.0.19", "1.0.20", "1.0.21", "1.0.22", "1.0.23"]
+        default: "1.0.24"
+        enum: ["1.0.0", "1.0.1", "1.0.2", "1.0.3", "1.0.4", "1.0.5", "1.0.6", "1.0.7", "1.0.8", "1.0.9", "1.0.10", "1.0.11", "1.0.12", "1.0.13", "1.0.14", "1.0.15", "1.0.16", "1.0.17", "1.0.18", "1.0.19", "1.0.20", "1.0.21", "1.0.22", "1.0.23", "1.0.24"]
 
   schemas:
     HelpType:
@@ -1025,7 +1026,7 @@ components:
           examples:
             - warm water didn't help
         nextChef:
-          description: For a menu request, another available chef to pass the request on to.
+          description: For a menu request, another available chef to pass the request on to. Planned (INV-30, waits for a Chef directory) — answered with 501 NOT_IMPLEMENTED.
           type: string
           format: uuid
 
