@@ -8,6 +8,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -178,6 +179,22 @@ class JdbcHelpRequestQueriesIT {
     assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().status())
         .as("the cancel did commit meanwhile")
         .isEqualTo(HelpRequestStatus.CANCELLED);
+  }
+
+  @DisplayName(
+      "Lena's catastrophe request without a recipe is read -> no recipe in the view, not an empty RecipeId -- B4-S01 US-CA-04 INV-19 op getHelpRequestById (backlog #12)")
+  @Test
+  void aCatastropheWithoutRecipeIsReadWithoutRecipe() {
+    helpRequests.save(
+        HelpRequests.lenaAsksAboutBurntChicken(
+            Optional.empty(), List.of(), HelpProviderType.GRANDMA_AVATAR));
+    JdbcHelpRequestQueries queries =
+        new JdbcHelpRequestQueries(
+            JdbcClient.create(dataSource), new DataSourceTransactionManager(dataSource));
+
+    HelpRequestView view = queries.byId(HelpRequests.HELP_REQUEST_ID, LENA_READING).orElseThrow();
+
+    assertThat(view.recipe()).isNull();
   }
 
   private static <T> T proxy(Class<T> type, InvocationHandler handler) {

@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.function.IntFunction;
 import org.larder.cookingassistance.application.Actor;
 import org.larder.cookingassistance.application.HelpFilter;
@@ -308,20 +309,15 @@ class JdbcHelpRequestQueries implements HelpRequestQueries {
                     rs.getString("title"),
                     HelpType.valueOf(rs.getString("type")),
                     rs.getString("description"),
-                    new RecipeId(rs.getObject("recipe", UUID.class)),
+                    // a catastrophe or a meal plan may name no recipe
+                    reference(rs, "recipe", RecipeId::new),
                     // a request about an ingredient has no step and one about a step no ingredient
-                    Optional.ofNullable(rs.getObject("how_to_step", UUID.class))
-                        .map(HowToStepId::new)
-                        .orElse(null),
-                    Optional.ofNullable(rs.getObject("ingredient", UUID.class))
-                        .map(IngredientId::new)
-                        .orElse(null),
+                    reference(rs, "how_to_step", HowToStepId::new),
+                    reference(rs, "ingredient", IngredientId::new),
                     rs.getString("ingredient_name"),
                     rs.getString("substitute_requirements"),
                     pictures(rs),
-                    Optional.ofNullable(rs.getObject("chef", UUID.class))
-                        .map(CookId::new)
-                        .orElse(null),
+                    reference(rs, "chef", CookId::new),
                     occasion(rs),
                     Optional.ofNullable(rs.getString("review_of")).map(URI::create),
                     asked,
@@ -330,6 +326,13 @@ class JdbcHelpRequestQueries implements HelpRequestQueries {
                     previousNotes,
                     acceptedHelp))
         .optional();
+  }
+
+  // an absent reference column reads as no reference (null), never as an empty id
+  private static <T> T reference(ResultSet rs, String column, Function<UUID, T> id)
+      throws SQLException {
+    UUID value = rs.getObject(column, UUID.class);
+    return value == null ? null : id.apply(value);
   }
 
   // INV-20: a catastrophe request's pictures, in order; none for the other kinds
