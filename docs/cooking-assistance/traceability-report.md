@@ -263,7 +263,7 @@ Planned list closed in step 15 (user 2026-12-12): every open item handed on to a
 
 | # | Item | Origin | Kind | Owner | Why open |
 |---|---|---|---|---|---|
-| 1 | INV-28 premium end closes an open meal-plan request (@planned 01a R3.E3); Cook Profile contract | inc 4 gate | feature | later run step 1/4 | waits for the Cook Profile contract |
+| 1 | INV-28 premium end closes an open meal-plan request (@planned 01a R3.E3); Cook Profile contract | inc 4 gate | feature | later run step 1/4 | waits for the Cook Profile contract; confirmed 2026-12-14 (user): no profile manager yet, premium stays the token claim (ADR0012), premium-end events come with the profile manager |
 | 2 | INV-30 Chef availability/time zone; `nextChef` (501, O-15); meal plan to any UUID (O-13); @planned 01a R5.E1–E2, 01b R7.E4–E5, 01c R8.E3–E5; no active Menu time-out scenario | inc 4 | feature | later run step 1 | no Chef calendar contract |
 | 3 | @planned 01b R6.E2 (review option is the client's); R6.E1 asserts `reviewOf`, not Marco as recipient | inc 4 | open question / test hygiene | step 3 | — |
 | 4 | QS-12 (Cook deregistered, erasure) and QS-13 (audit trail) — no slice | inc 1–2 | feature | later run step 1 | — |
@@ -274,7 +274,7 @@ Planned list closed in step 15 (user 2026-12-12): every open item handed on to a
 | 9 | Error contract gaps: NoHelpProviderChosen code; `provideHelp` 422 VALIDATION_FAILED unlisted; 7 unlisted codes; container problems P1–P3; Tomcat `Allow` on 405; transport-error titles | inc 0–2 | open question | step 4 | — |
 | 10 | 400 from the generated DTO's bean validation has no detail | inc 4 step 9 | defect risk | step 9, test-first | done 2026-12-14 (test-first: ProblemDetailsAdviceTest T10a–T10c; detail "field: message", sorted, without the rejected value) |
 | 11 | AnswerMessageMapper writes `images []` (house rule: absent) | inc 4 step 10 | defect | step 10, test-first | done 2026-12-13 (test-first: OutboxEventMapperTest T11a/T11b; OptionalArrays in adapter.out.persistence) |
-| 12 | `readById` builds `new RecipeId(...)` unconditionally; mitigation recipe as Optional | inc 2–3 | defect risk | steps 6, 7, 11 | — |
+| 12 | `readById` builds `new RecipeId(...)` unconditionally; mitigation recipe as Optional | inc 2–3 | defect risk | steps 6, 7, 11 | done 2026-12-14 (test-first: JdbcHelpRequestQueriesIT T12a, RecipeIdTest T12b; absent recipe stays null like chef — Optional not taken, user) |
 | 13 | Wire/spec types: budget as Double on the wire, read side renders 100000.00 as 100000.0 (O-18); networknt `multipleOf` defect; closed enums; AsyncAPI 3.1.0 vs Modelina | inc 1–4 | open question / tooling | step 4 | — |
 | 14 | QS-15 major-version route with 6 months' deprecation; remove the INV-40 lines from `oasdiff-err-ignore.txt` with the next spec change; oasdiff R-1, R-2 | inc 2–4 | tooling | steps 4, 5, 12 | — |
 | 15 | Read-side cost: `listHelpRequests` ~5 queries per row; notes per request unbounded; per-Cook earlier-notes scan | inc 1–4 | defect risk QS-03/QS-11 | step 11 | — |
