@@ -1,6 +1,7 @@
 package org.larder.cookingassistance.adapter.in.rest;
 
 import jakarta.validation.ConstraintViolationException;
+import java.util.stream.Collectors;
 import org.larder.cookingassistance.application.HelpNotFound;
 import org.larder.cookingassistance.application.HelpRequestNotFound;
 import org.larder.cookingassistance.application.HelpRequestNotReadable;
@@ -58,13 +59,18 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
     return response;
   }
 
+  /** The generated DTO's bean validation names the field and its violation, like the spec's. */
   @Override
   protected ResponseEntity<Object> handleMethodArgumentNotValid(
       MethodArgumentNotValidException ex,
       HttpHeaders headers,
       HttpStatusCode status,
       WebRequest request) {
-    return NamedProblem.VALIDATION_FAILED.response();
+    return validationFailed(
+        ex.getFieldErrors().stream()
+            .map(error -> error.getField() + ": " + error.getDefaultMessage())
+            .sorted()
+            .collect(Collectors.joining("; ")));
   }
 
   /** A path or query parameter that cannot be converted breaks the contract like a bad body. */
@@ -156,8 +162,13 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
   /** The spec's own violation messages tell the client what to fix; they hold no internal data. */
   @ExceptionHandler(RequestValidationFailed.class)
   ResponseEntity<Object> handleRequestValidationFailed(RequestValidationFailed violations) {
+    return validationFailed(violations.getMessage());
+  }
+
+  /** The contract violation answered with a detail that tells the client what to fix. */
+  private static ResponseEntity<Object> validationFailed(String violations) {
     ResponseEntity<Object> response = NamedProblem.VALIDATION_FAILED.response();
-    ((ProblemDetail) response.getBody()).setDetail(violations.getMessage());
+    ((ProblemDetail) response.getBody()).setDetail(violations);
     return response;
   }
 
