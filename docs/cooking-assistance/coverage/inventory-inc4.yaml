@@ -4,7 +4,7 @@
 # Every active item needs at least one passing, active test tracing it; planned items name their increment
 # ("later": INV-28's premium end waits for a Cook Profile contract, INV-30 for a Chef calendar contract, L2;
 # the readiness gate of increment 4, user 2026-11-27, and R8.E3, user 2026-12-09; "client": R6.E2, offering
-# the review option is the client's, step 6 F3). INV-30 is not listed under rules: all its examples are
+# the review option is the client's, step 6 F3; confirmed step 3 r37, user 2026-12-15). INV-30 is not listed under rules: all its examples are
 # planned.
 # Quality scenarios verified outside `verify`'s tests are not listed here: QS-04 and QS-05 by the quality
 # job (BrokerOutageIT, DatabaseOutageIT); QS-01 by this gate (examples) and the JaCoCo gate of

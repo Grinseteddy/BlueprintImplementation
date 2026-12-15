@@ -306,7 +306,7 @@ Each asked provider has its own deadline. A provider's side times out alone, and
 
 #### INV-33 — US-CA-01 R6: A Chef can review any Menu from the Grandma Avatar
 - **Slice / command:** B1-S01 · Request help meal plan · **kind:** other
-- **Guard / outcome:** a Chef can review any Menu from the Grandma Avatar (Grandma's Menu attached); no Grandma Menu → no review option. *(step 3 r34, 2026-12-10, from the independent review of increment 4, M-2, decided by the user:)* the link to Grandma's Menu (`reviewOf`) is an https link of at most 2048 characters, refused like a picture link (INV-38: 422 `INVALID_PICTURE_LINK`)
+- **Guard / outcome:** a Chef can review any Menu from the Grandma Avatar (Grandma's Menu attached); no Grandma Menu → no review option. *(step 3 r34, 2026-12-10, from the independent review of increment 4, M-2, decided by the user:)* the link to Grandma's Menu (`reviewOf`) is an https link of at most 2048 characters, refused like a picture link (INV-38: 422 `INVALID_PICTURE_LINK`). *(step 3 r37, 2026-12-15, later-run backlog #3, decided by the user:)* offering the review option is the client's (R6.E2 stays planned, kind client); the service does not check `reviewOf` against the Cook's Grandma Menus
 - **Sources:** map; board 'Chef can review a dinner plan of Grandma Avartar'
   - `US-CA-01 R6.E1` **Given/When** Grandma proposed "Lasagne and salad"; Lena asks Marco to review **Then** Marco gets it with Grandma's Menu attached
   - `US-CA-01 R6.E2` **Given/When** Lena has no Grandma Menu **Then** review option not offered
