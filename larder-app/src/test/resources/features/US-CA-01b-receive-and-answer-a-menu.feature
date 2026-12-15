@@ -41,7 +41,8 @@ Feature: As a Cook, I want to ask a Chef to propose a Menu for my Occasion, so t
       When premium Lena asks chef Marco to review Grandma's Menu "Lasagne and salad"
       Then Marco receives the meal-plan request with Grandma's Menu attached
 
-    # INV-33 R6.E2: offering the review option is the client's (step 6 F3) - the service cannot show it.
+    # INV-33 R6.E2: offering the review option is the client's (step 6 F3) - the service cannot show it;
+    # confirmed step 3 r37 (user, 2026-12-15): the service does not check reviewOf against Grandma's Menus.
     @planned @B1-S01 @INV-33 @R6.E2
     Scenario: Lena has no Grandma Menu
       Given Lena has no Grandma Menu
