@@ -9,7 +9,7 @@ info:
 
     Clients must be tolerant readers: ignore unknown fields and handle unknown enum values
     (status, type and error codes can grow in later minor versions).
-  version: 1.0.24
+  version: 1.0.25
   contact:
     name: Annegret Junker
     email: annegret.junker@larder.org
@@ -77,7 +77,9 @@ paths:
         type-dependent fields (recipe and howToStep for a preparation step, recipe and one ingredient for an
         ingredient substitute, pictures only for a catastrophe, occasion and chef only for a menu), a chef only
         for a Menu proposal and then exclusively, and at most 10 pictures; a title and a description contain
-        at least one non-blank character (INV-40).
+        at least one non-blank character (INV-40), and so do an occasion's name and tastes, when given, and
+        each of its dietary needs; an occasion is for 1 to 100 guests (INV-27).
+        A cook who is also a chef never asks themself for a menu: 403 OWN_REQUEST (INV-36).
         Rule violations that depend on state are answered with 422 and a Problem Details code:
         - NOT_PREMIUM: only premium cooks may ask a chef (the access token's claim `premium` is true, ADR0012);
         - OCCASION_TOO_CLOSE: a menu request needs at least 48 h before the occasion;
@@ -224,10 +226,11 @@ paths:
         The Grandma Avatar answers through messaging, not through this operation.
         The request becomes ANSWERED and can still be answered by other asked providers.
         Rule violations:
-        - 403 OWN_REQUEST: a cook never answers their own request;
+        - 403 OWN_REQUEST: a cook never answers their own request (nor asks themself as the chef, createHelpRequest);
         - 404 NOT_FOUND: the caller may not read the request (SEC-18), as for an unknown id (ADR0013, SEC-26);
         - 403 PROVIDER_NOT_ASKED: the caller may read the request, but answers with a provider type it does not ask;
-        - 409 INVALID_STATE: the request (which the caller may read) is CLOSED or CANCELLED, or the caller's side has timed out;
+        - 409 INVALID_STATE: the request (which the caller may read) is CLOSED or CANCELLED, or the caller's side has timed out,
+          or the chef's menu still waits for the cook's decision (INV-34: a chef answers again only after a rejection);
         - 422 ANSWER_DOES_NOT_MATCH_REQUEST: answerType, recipe, howToStep or ingredient differ from the request;
         - 422 SUBSTITUTE_REJECTED_BEFORE: a substitute the cook rejected earlier is proposed again.
         A body that breaks the schema (e.g. more than 10 images) is answered with 400 VALIDATION_FAILED.
@@ -508,8 +511,8 @@ components:
       description: Version of the API the client was built against.
       schema:
         type: string
-        default: "1.0.24"
-        enum: ["1.0.0", "1.0.1", "1.0.2", "1.0.3", "1.0.4", "1.0.5", "1.0.6", "1.0.7", "1.0.8", "1.0.9", "1.0.10", "1.0.11", "1.0.12", "1.0.13", "1.0.14", "1.0.15", "1.0.16", "1.0.17", "1.0.18", "1.0.19", "1.0.20", "1.0.21", "1.0.22", "1.0.23", "1.0.24"]
+        default: "1.0.25"
+        enum: ["1.0.0", "1.0.1", "1.0.2", "1.0.3", "1.0.4", "1.0.5", "1.0.6", "1.0.7", "1.0.8", "1.0.9", "1.0.10", "1.0.11", "1.0.12", "1.0.13", "1.0.14", "1.0.15", "1.0.16", "1.0.17", "1.0.18", "1.0.19", "1.0.20", "1.0.21", "1.0.22", "1.0.23", "1.0.24", "1.0.25"]
 
   schemas:
     HelpType:
@@ -637,8 +640,9 @@ components:
         - guests
       properties:
         name:
-          description: Short name of the occasion.
+          description: Short name of the occasion; when given, at least one non-blank character (INV-40).
           type: string
+          pattern: '[\s\S]*\S[\s\S]*'
           maxLength: 200
           examples:
             - Mother-in-law visiting
@@ -649,16 +653,18 @@ components:
           examples:
             - '2026-11-07T19:00:00+01:00'
         guests:
-          description: Number of guests.
+          description: Number of guests, 1 to 100 (INV-27).
           type: integer
           minimum: 1
+          maximum: 100
           examples:
             - 4
         dietaryNeeds:
-          description: Dietary needs of the guests.
+          description: Dietary needs of the guests; each has at least one non-blank character (INV-40).
           type: array
           items:
             type: string
+            pattern: '[\s\S]*\S[\s\S]*'
             maxLength: 100
           maxItems: 20
           examples:
@@ -671,8 +677,9 @@ components:
           examples:
             - 60
         tastes:
-          description: Tastes and preferences of the guests.
+          description: Tastes and preferences of the guests; when given, at least one non-blank character (INV-40).
           type: string
+          pattern: '[\s\S]*\S[\s\S]*'
           maxLength: 2000
 
     HelpRequestInvariants:
@@ -1247,9 +1254,10 @@ components:
           examples:
             - Be careful, prepare everything
         servings:
-          description: Number of guests the proposed menu serves.
+          description: Number of guests the proposed menu serves, 1 to 100 (INV-32).
           type: integer
           minimum: 1
+          maximum: 100
           examples:
             - 6
         meal:

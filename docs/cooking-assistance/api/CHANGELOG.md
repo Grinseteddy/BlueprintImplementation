@@ -1,5 +1,16 @@
 # Cook Assistance API — changelog
 
+## OpenAPI 1.0.25 and AsyncAPI 1.0.20 — 2026-12-15 (step 4 r37, later-run backlog #5)
+
+| Change | Why |
+|---|---|
+| `Occasion.name` and `Occasion.tastes` (when given) and each `Occasion.dietaryNeeds` item (both specs): the non-blank pattern `[\s\S]*\S[\s\S]*`, as the request and answer texts | INV-40 extended (step 3 r38, security review O-9): a blank occasion name, dietary need or tastes told the Chef nothing (user, 2026-12-15). The name stays optional |
+| `Occasion.guests` and `MenuProposal.servings` (both specs): `maximum: 100` | INV-27 / INV-32 (step 3 r38, security review O-10): bounded by int32 only (user, 2026-12-15) |
+| `createHelpRequest`: a cook who is also a chef never asks themself for a menu — 403 OWN_REQUEST (INV-36); `provideHelp`: 409 INVALID_STATE while the chef's menu waits for the cook's decision (INV-34); the OWN_REQUEST title names both | step 3 r38: a request to oneself could only time out (review Q-5, A-16d); a second Menu before a rejection left two pending (O-12) (user, 2026-12-15) |
+| `version` header accepts 1.0.25 (OpenAPI) | |
+
+Narrower for a client sending a blank occasion text, more than 100 guests or servings, or a second menu: breaking for oasdiff where it reports an error; the QS-15 exception (ADR0014 addition) names each line in `tools/contract/oasdiff-err-ignore.txt`, which replaces the INV-40 lines of step 4 r28 (on main since increment 4, they match nothing).
+
 ## OpenAPI 1.0.24 — 2026-12-14 (step 4 r36, later-run backlog #2)
 
 | Change | Why |
