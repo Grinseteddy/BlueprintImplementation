@@ -135,6 +135,11 @@ public class MealPlanSteps {
 
   /** The named chef proposes a Menu of the given courses for Lena's request to them. */
   private ResponseEntity<String> chefProposes(String chef, List<String> courses) {
+    return chefProposes(chef, courses, 4);
+  }
+
+  /** The named chef proposes a Menu of the given courses, serving the given number. */
+  private ResponseEntity<String> chefProposes(String chef, List<String> courses, int servings) {
     return driver.post(
         "/help-requests/" + requestTo.get(chef) + "/helps",
         CHEFS.get(chef),
@@ -142,8 +147,8 @@ public class MealPlanSteps {
         """
         {"answerTitle":"An Italian evening","helpProviderType":"CHEF",
          "answer":{"answerType":"MENU_PROPOSAL","note":"Prepare the soup the day before",
-         "servings":4,"meal":"DINNER","course":[%s]}}"""
-            .formatted(String.join(",", courses)));
+         "servings":%d,"meal":"DINNER","course":[%s]}}"""
+            .formatted(servings, String.join(",", courses)));
   }
 
   /** The named chef answers Lena's request to them with starter, main and dessert. */
@@ -278,6 +283,44 @@ public class MealPlanSteps {
   public void refusedAsNotPremium() {
     assertThat(lastResponse.getStatusCode().value()).as(lastResponse.getBody()).isEqualTo(422);
     assertThat(driver.json(lastResponse).get("code").asText()).isEqualTo("NOT_PREMIUM");
+  }
+
+  // R1.E3-R1.E5 (step 3 r38)
+
+  @When("premium Lena asks chef Marco for a Menu for an Occasion whose {word} is {string}")
+  public void lenaAsksWithABlankOccasionText(String field, String text) {
+    String name = "name".equals(field) ? text : "Saturday dinner";
+    String other =
+        switch (field) {
+          case "name" -> "";
+          case "dietaryNeeds" -> ",\"dietaryNeeds\":[\"%s\"]".formatted(text);
+          default -> ",\"%s\":\"%s\"".formatted(field, text);
+        };
+    lenaAsksMarcoFor(
+        """
+        {"name":"%s","dateTime":"2026-12-05T19:00:00+01:00","guests":4%s}"""
+            .formatted(name, other));
+  }
+
+  @When("premium Lena asks chef Marco for a Menu for an Occasion with {int} guests")
+  public void lenaAsksForGuests(int guests) {
+    lenaAsksMarcoFor(
+        """
+        {"name":"Saturday dinner","dateTime":"2026-12-05T19:00:00+01:00","guests":%d}"""
+            .formatted(guests));
+  }
+
+  private void lenaAsksMarcoFor(String occasion) {
+    lastResponse =
+        driver.postAsPremium("/help-requests", HelpRequests.LENA, "cook", menuRequest(occasion));
+  }
+
+  @Then("the meal-plan request is refused for its occasion's {word}")
+  public void refusedForTheOccasions(String field) {
+    // INV-40, INV-27: refused by the contract before the domain, naming the property
+    assertThat(lastResponse.getStatusCode().value()).as(lastResponse.getBody()).isEqualTo(400);
+    assertThat(lastResponse.getBody())
+        .contains("\"code\":\"VALIDATION_FAILED\"", "/occasion/" + field);
   }
 
   @Then("no meal-plan request is sent")
@@ -452,6 +495,45 @@ public class MealPlanSteps {
   @Then("Lena's request holds no Menu")
   public void noMenu() {
     assertThat(helpsOfLenasRequestTo("Marco")).isEmpty();
+  }
+
+  @When("Marco proposes a Menu serving {int}")
+  public void marcoProposesServing(int servings) {
+    lastResponse = chefProposes("Marco", STARTER_MAIN_DESSERT, servings);
+  }
+
+  // US-CA-01a R4.E4 (step 3 r38)
+
+  @When("premium Lena, who is also a chef, asks herself for a Menu")
+  public void lenaAsksHerself() {
+    lastResponse =
+        driver.postAsPremium(
+            "/help-requests",
+            HelpRequests.LENA,
+            "cook,chef",
+            menuRequest(SATURDAY_DINNER)
+                .replace(
+                    CHEFS.get("Marco").value().toString(), HelpRequests.LENA.value().toString()));
+  }
+
+  @Then("the meal-plan request is refused as her own")
+  public void refusedAsHerOwn() {
+    assertThat(lastResponse.getStatusCode().value()).as(lastResponse.getBody()).isEqualTo(403);
+    assertThat(driver.json(lastResponse).get("code").asText()).isEqualTo("OWN_REQUEST");
+  }
+
+  // US-CA-01b R7.E8 (step 3 r38)
+
+  @When("Marco sends a second Menu")
+  public void marcoSendsASecondMenu() {
+    lastResponse = chefProposes("Marco", STARTER_MAIN_DESSERT);
+  }
+
+  @Then("Marco's second Menu is refused and his first waits for Lena's decision")
+  public void secondMenuRefused() {
+    assertThat(lastResponse.getStatusCode().value()).as(lastResponse.getBody()).isEqualTo(409);
+    assertThat(driver.json(lastResponse).get("code").asText()).isEqualTo("INVALID_STATE");
+    assertThat(helpsOfLenasRequestTo("Marco")).hasSize(1);
   }
 
   // US-CA-01b R6
