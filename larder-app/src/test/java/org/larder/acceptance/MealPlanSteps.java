@@ -477,6 +477,11 @@ public class MealPlanSteps {
   @Then("Marco receives the meal-plan request with Grandma's Menu attached")
   public void marcoReceivesGrandmasMenu() {
     JsonNode created = driver.nextMessage(createdQueue, "HelpRequestCreated");
+    assertThat(created.get("chef").asText()).isEqualTo(HelpRequests.MARCO.value().toString());
+    JsonNode asked = created.get("askedProviders");
+    assertThat(asked.findValuesAsText("providerType")).containsExactly("CHEF");
+    assertThat(asked.get(0).get("provider").asText())
+        .isEqualTo(HelpRequests.MARCO.value().toString());
     assertThat(created.get("reviewOf").asText()).isEqualTo(GRANDMAS_LASAGNE_AND_SALAD);
   }
 
