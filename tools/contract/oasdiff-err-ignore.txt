@@ -1,8 +1,2 @@
-POST /help-requests/{helpRequestId}/helps added the pattern `[\s\S]*\S[\s\S]*` to the request property `answer/oneOf[#/components/schemas/CatastropheMitigation]/explanation`
-POST /help-requests/{helpRequestId}/helps added the pattern `[\s\S]*\S[\s\S]*` to the request property `answer/oneOf[#/components/schemas/MenuProposal]/note`
-POST /help-requests/{helpRequestId}/helps added the pattern `[\s\S]*\S[\s\S]*` to the request property `answer/oneOf[#/components/schemas/PreparationStepExplanation]/description`
-POST /help-requests/{helpRequestId}/helps added the pattern `[\s\S]*\S[\s\S]*` to the request property `answerTitle`
-POST /consumeGrandmaHelpProvided added the pattern `[\s\S]*\S[\s\S]*` to the request property `answer/oneOf[#/components/schemas/CatastropheMitigation]/explanation`
-POST /consumeGrandmaHelpProvided added the pattern `[\s\S]*\S[\s\S]*` to the request property `answer/oneOf[#/components/schemas/MenuProposal]/note`
-POST /consumeGrandmaHelpProvided added the pattern `[\s\S]*\S[\s\S]*` to the request property `answer/oneOf[#/components/schemas/PreparationStepExplanation]/description`
-POST /consumeGrandmaHelpProvided added the pattern `[\s\S]*\S[\s\S]*` to the request property `answerTitle`
+POST /help-requests/{helpRequestId}/helps the `answer/oneOf[#/components/schemas/MenuProposal]/servings` request property's max was set to `100.00`
+POST /consumeGrandmaHelpProvided the `answer/oneOf[#/components/schemas/MenuProposal]/servings` request property's max was set to `100.00`

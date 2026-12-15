@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Cooking Assistance
-  version: 1.0.19
+  version: 1.0.20
   description: |
     Event-driven API of the Cooking Assistance bounded context. It provides help
     for cooks in planning and preparation of meals and dinners: cooks create help
@@ -694,8 +694,9 @@ components:
       properties:
         name:
           type: string
+          pattern: '[\s\S]*\S[\s\S]*'
           maxLength: 200
-          description: Short name of the occasion
+          description: Short name of the occasion; when given, at least one non-blank character (INV-40)
         dateTime:
           type: string
           format: date-time
@@ -703,13 +704,15 @@ components:
         guests:
           type: integer
           minimum: 1
-          description: Number of guests
+          maximum: 100
+          description: Number of guests, 1 to 100 (INV-27)
         dietaryNeeds:
           type: array
           maxItems: 20
-          description: Dietary needs of the guests
+          description: Dietary needs of the guests; each has at least one non-blank character (INV-40)
           items:
             type: string
+            pattern: '[\s\S]*\S[\s\S]*'
             maxLength: 100
         budget:
           type: number
@@ -718,8 +721,9 @@ components:
           description: Budget for the meal, in euro - 0 to 100,000 with at most 2 decimals (INV-27)
         tastes:
           type: string
+          pattern: '[\s\S]*\S[\s\S]*'
           maxLength: 2000
-          description: Tastes and preferences of the guests
+          description: Tastes and preferences of the guests; when given, at least one non-blank character (INV-40)
 
     HelpRequestCreatedPayload:
       type: object
@@ -1280,7 +1284,8 @@ components:
         servings:
           type: integer
           minimum: 1
-          description: Number of guests the menu serves
+          maximum: 100
+          description: Number of guests the menu serves, 1 to 100 (INV-32)
         meal:
           $ref: '#/components/schemas/MealType'
           description: Meal of the day the menu is proposed for

@@ -125,6 +125,132 @@ class HelpRequestMealPlanTest {
     }
   }
 
+  @DisplayName(
+      "Lena's Occasion is named \"   \" -> rejected with TextRequired (occasion.name), nothing requested; no name at all is fine -- B1-S01 US-CA-01a INV-40 R1.E3 (step 3 r38)")
+  @Test
+  void anOccasionHasAName() {
+    Occasion unnamed =
+        new Occasion(
+            "   ",
+            MOTHER_IN_LAW_VISITING.dateTime(),
+            MOTHER_IN_LAW_VISITING.guests(),
+            MOTHER_IN_LAW_VISITING.dietaryNeeds(),
+            MOTHER_IN_LAW_VISITING.budget(),
+            MOTHER_IN_LAW_VISITING.tastes());
+
+    assertThatThrownBy(() -> lenaAsksMarco(unnamed))
+        .isInstanceOfSatisfying(
+            TextRequired.class,
+            rejected -> assertThat(rejected.field()).isEqualTo("occasion.name"));
+    Occasion noName =
+        new Occasion(
+            null,
+            MOTHER_IN_LAW_VISITING.dateTime(),
+            MOTHER_IN_LAW_VISITING.guests(),
+            MOTHER_IN_LAW_VISITING.dietaryNeeds(),
+            MOTHER_IN_LAW_VISITING.budget(),
+            MOTHER_IN_LAW_VISITING.tastes());
+    assertThat(lenaAsksMarco(noName).occasion().name()).isNull();
+  }
+
+  @DisplayName(
+      "Lena's Occasion lists the dietary need \"  \" or \"\" -> rejected with TextRequired (occasion.dietaryNeeds); no dietary needs at all are fine -- B1-S01 US-CA-01a INV-40 R1.E4 (step 3 r38)")
+  @Test
+  void aDietaryNeedSaysSomething() {
+    for (String need : List.of("  ", "")) {
+      Occasion blankNeed =
+          new Occasion(
+              MOTHER_IN_LAW_VISITING.name(),
+              MOTHER_IN_LAW_VISITING.dateTime(),
+              MOTHER_IN_LAW_VISITING.guests(),
+              List.of("vegetarian", need),
+              MOTHER_IN_LAW_VISITING.budget(),
+              MOTHER_IN_LAW_VISITING.tastes());
+
+      assertThatThrownBy(() -> lenaAsksMarco(blankNeed))
+          .as("\"%s\"", need)
+          .isInstanceOfSatisfying(
+              TextRequired.class,
+              rejected -> assertThat(rejected.field()).isEqualTo("occasion.dietaryNeeds"));
+    }
+    Occasion noNeeds =
+        new Occasion(
+            MOTHER_IN_LAW_VISITING.name(),
+            MOTHER_IN_LAW_VISITING.dateTime(),
+            MOTHER_IN_LAW_VISITING.guests(),
+            List.of(),
+            MOTHER_IN_LAW_VISITING.budget(),
+            MOTHER_IN_LAW_VISITING.tastes());
+    assertThat(lenaAsksMarco(noNeeds).occasion().dietaryNeeds()).isEmpty();
+  }
+
+  @DisplayName(
+      "Lena's Occasion has the tastes \"  \" or \"\" -> rejected with TextRequired (occasion.tastes); no tastes at all are fine -- B1-S01 US-CA-01a INV-40 R1.E4 (step 3 r38)")
+  @Test
+  void tastesWhenGivenSaySomething() {
+    for (String tastes : List.of("  ", "")) {
+      assertThatThrownBy(() -> lenaAsksMarco(withTastes(tastes)))
+          .isInstanceOfSatisfying(
+              TextRequired.class,
+              rejected -> assertThat(rejected.field()).isEqualTo("occasion.tastes"));
+    }
+    assertThat(lenaAsksMarco(withTastes(null)).occasion().tastes()).isNull();
+  }
+
+  @DisplayName(
+      "an Occasion for 1 or 100 guests is kept; 0 or 101 guests -> rejected with GuestsOutOfBounds -- B1-S01 US-CA-01a INV-27 R1.E5 (step 3 r38) OWASP-API4 O-10")
+  @Test
+  void anOccasionIsFor1To100Guests() {
+    for (int guests : List.of(1, 100)) {
+      assertThat(lenaAsksMarco(withGuests(guests)).occasion().guests()).isEqualTo(guests);
+    }
+    for (int guests : List.of(0, 101)) {
+      assertThatThrownBy(() -> lenaAsksMarco(withGuests(guests)))
+          .as("%d guests", guests)
+          .isInstanceOf(GuestsOutOfBounds.class);
+    }
+  }
+
+  @DisplayName(
+      "Lena, who is also a Chef, picks herself -> rejected with OwnRequest (rule INV-36), nothing requested -- B1-S01 US-CA-01a INV-36 R4.E4 (step 3 r38)")
+  @Test
+  void lenaCannotAskHerself() {
+    assertThatThrownBy(
+            () ->
+                HelpRequest.requestHelpWithMealPlan(
+                    HelpRequests.HELP_REQUEST_ID,
+                    HelpRequests.LENA,
+                    true,
+                    "Menu for my mother-in-law",
+                    "She is vegetarian and loves Italian food",
+                    MOTHER_IN_LAW_VISITING,
+                    HelpRequests.LENA,
+                    Optional.empty(),
+                    THURSDAY_19_00))
+        .isInstanceOfSatisfying(
+            OwnRequest.class, rejected -> assertThat(rejected.rule()).isEqualTo("INV-36"));
+  }
+
+  private static Occasion withGuests(int guests) {
+    return new Occasion(
+        MOTHER_IN_LAW_VISITING.name(),
+        MOTHER_IN_LAW_VISITING.dateTime(),
+        guests,
+        MOTHER_IN_LAW_VISITING.dietaryNeeds(),
+        MOTHER_IN_LAW_VISITING.budget(),
+        MOTHER_IN_LAW_VISITING.tastes());
+  }
+
+  private static Occasion withTastes(String tastes) {
+    return new Occasion(
+        MOTHER_IN_LAW_VISITING.name(),
+        MOTHER_IN_LAW_VISITING.dateTime(),
+        MOTHER_IN_LAW_VISITING.guests(),
+        MOTHER_IN_LAW_VISITING.dietaryNeeds(),
+        MOTHER_IN_LAW_VISITING.budget(),
+        tastes);
+  }
+
   private static Occasion withBudget(String budget) {
     return new Occasion(
         MOTHER_IN_LAW_VISITING.name(),
@@ -587,6 +713,69 @@ class HelpRequestMealPlanTest {
         .isInstanceOfSatisfying(
             TooManyCourses.class, rejected -> assertThat(rejected.rule()).isEqualTo("INV-32"));
     assertThat(request.helps()).isEmpty();
+  }
+
+  @DisplayName(
+      "Marco's Menu serves 1 or 100 -> kept; 0 or 101 -> rejected with ServingsOutOfBounds, no help -- B1-S02 US-CA-01b INV-32 R2.E5 (step 3 r38) OWASP-API4 O-10")
+  @Test
+  void aMenuServes1To100() {
+    for (int servings : List.of(1, 100)) {
+      HelpRequest request = lenaAsksMarco(MOTHER_IN_LAW_VISITING);
+      request.provideHelp(
+          HelpRequests.HELP_ID,
+          HelpProvider.chef(MARCO),
+          "A light dinner",
+          servingMenu(servings),
+          THURSDAY_21_00);
+      assertThat(request.helps()).as("serves %d", servings).hasSize(1);
+    }
+    for (int servings : List.of(0, 101)) {
+      HelpRequest request = lenaAsksMarco(MOTHER_IN_LAW_VISITING);
+      assertThatThrownBy(
+              () ->
+                  request.provideHelp(
+                      HelpRequests.HELP_ID,
+                      HelpProvider.chef(MARCO),
+                      "A light dinner",
+                      servingMenu(servings),
+                      THURSDAY_21_00))
+          .as("serves %d", servings)
+          .isInstanceOf(ServingsOutOfBounds.class);
+      assertThat(request.helps()).isEmpty();
+    }
+  }
+
+  @DisplayName(
+      "Marco sends a second Menu before Lena decides on his first -> rejected with MenuAlreadyPending (rule INV-34, INVALID_STATE), only the first Menu kept -- B1-S02 US-CA-01b INV-34 R7.E8 (step 3 r38) O-12")
+  @Test
+  void oneMenuPendingPerChef() {
+    HelpRequest request = lenaAsksMarco(MOTHER_IN_LAW_VISITING);
+    request.provideHelp(
+        HelpRequests.HELP_ID,
+        HelpProvider.chef(MARCO),
+        "A light dinner",
+        servingMenu(4),
+        THURSDAY_21_00);
+
+    assertThatThrownBy(
+            () ->
+                request.provideHelp(
+                    HelpRequests.OTHER_HELP_ID,
+                    HelpProvider.chef(MARCO),
+                    "A better dinner",
+                    servingMenu(4),
+                    THURSDAY_21_00))
+        .isInstanceOfSatisfying(
+            MenuAlreadyPending.class,
+            rejected -> {
+              assertThat(rejected.rule()).isEqualTo("INV-34");
+              assertThat(rejected.code()).isEqualTo("INVALID_STATE");
+            });
+    assertThat(request.helps()).extracting(Help::id).containsExactly(HelpRequests.HELP_ID);
+  }
+
+  private static MenuProposal servingMenu(int servings) {
+    return new MenuProposal("A light dinner", servings, Meal.DINNER, null, STARTER_MAIN_DESSERT);
   }
 
   @DisplayName(

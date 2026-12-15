@@ -17,6 +17,30 @@ Feature: As a Cook, I want to ask a Chef to propose a Menu for my Occasion, so t
       When premium Lena asks chef Marco for a Menu for Saturday dinner and for a Menu for Sunday lunch
       Then there are two separate meal-plan requests, each with its own Occasion
 
+    # R1.E3-R1.E5 (step 3 r38, backlog #5, user 2026-12-15): refused at the edge by the contract (400)
+    @B1-S01 @INV-40 @R1.E3
+    Scenario: Lena's Occasion is named "   "
+      When premium Lena asks chef Marco for a Menu for an Occasion whose name is "   "
+      Then the meal-plan request is refused for its occasion's name
+      And no meal-plan request is sent
+
+    @B1-S01 @INV-40 @R1.E4
+    Scenario Outline: Lena's Occasion has the <field> "  "
+      When premium Lena asks chef Marco for a Menu for an Occasion whose <field> is "  "
+      Then the meal-plan request is refused for its occasion's <field>
+      And no meal-plan request is sent
+
+      Examples:
+        | field        |
+        | dietaryNeeds |
+        | tastes       |
+
+    @B1-S01 @INV-27 @R1.E5
+    Scenario: Lena's Occasion has 101 guests
+      When premium Lena asks chef Marco for a Menu for an Occasion with 101 guests
+      Then the meal-plan request is refused for its occasion's guests
+      And no meal-plan request is sent
+
   Rule: R3 — Only a premium Cook can request; an open request closes when premium ends
 
     # R3.E1, R3.E2: "upgrade offered" is the client's (it reads NOT_PREMIUM); premium is the token's claim
@@ -61,6 +85,13 @@ Feature: As a Cook, I want to ask a Chef to propose a Menu for my Occasion, so t
       Given premium Lena has asked chef Ana for a Menu
       When Lena cancels her request to Ana
       Then Ana's request is cancelled and Ana is told
+
+    # R4.E4 (step 3 r38, backlog #5, user 2026-12-15): asking oneself could only time out (review Q-5)
+    @B1-S01 @INV-36 @R4.E4
+    Scenario: Lena, who is also a Chef, picks herself
+      When premium Lena, who is also a chef, asks herself for a Menu
+      Then the meal-plan request is refused as her own
+      And no meal-plan request is sent
 
   # INV-30: Chef availability needs a Chef calendar contract (step 3 r32) - planned until one exists.
   Rule: R5 — Only Chefs who can answer in time can be selected, in their own time zone

@@ -34,6 +34,14 @@ Feature: As a Cook, I want to ask a Chef to propose a Menu for my Occasion, so t
       Then the Menu is refused
       And Lena's request holds no Menu
 
+    # R2.E5 (step 3 r38, backlog #5, user 2026-12-15)
+    @B1-S02 @INV-32 @R2.E5
+    Scenario: Marco's Menu serves 101
+      Given premium Lena has asked chef Marco for a Menu
+      When Marco proposes a Menu serving 101
+      Then the Menu is refused
+      And Lena's request holds no Menu
+
   Rule: R6 — A Chef can review any Menu from the Grandma Avatar
 
     @B1-S01 @INV-33 @R6.E1
@@ -94,3 +102,10 @@ Feature: As a Cook, I want to ask a Chef to propose a Menu for my Occasion, so t
       Given premium Lena has asked chef Marco for a Menu
       When Lena cancels her request before any answer
       Then the request is withdrawn and Marco is told
+
+    # R7.E8 (step 3 r38, backlog #5, user 2026-12-15): a Chef answers again only after a rejection (O-12)
+    @B1-S02 @INV-34 @R7.E8
+    Scenario: Marco sends a second Menu before Lena decides
+      Given Marco has answered Lena's meal-plan request with a Menu
+      When Marco sends a second Menu
+      Then Marco's second Menu is refused and his first waits for Lena's decision

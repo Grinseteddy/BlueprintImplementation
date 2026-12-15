@@ -11,6 +11,10 @@ public record MenuProposal(
   private static final int MIN_COURSES = 1;
   private static final int MAX_COURSES = 10;
 
+  // INV-32: a Menu serves 1 to 100 (step 3 r38)
+  private static final int MIN_SERVINGS = 1;
+  private static final int MAX_SERVINGS = 100;
+
   public MenuProposal {
     courses = List.copyOf(courses);
   }
@@ -23,6 +27,11 @@ public record MenuProposal(
   /** Whether more courses are proposed than a Menu has at most (INV-32). */
   boolean proposesTooManyCourses() {
     return courses.size() > MAX_COURSES;
+  }
+
+  /** Whether the Menu serves fewer than 1 or more than 100 (INV-32). */
+  boolean servesOutOfBounds() {
+    return servings < MIN_SERVINGS || servings > MAX_SERVINGS;
   }
 
   /** Whether every course names its recipe (INV-32). */
