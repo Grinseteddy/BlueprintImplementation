@@ -17,6 +17,13 @@ Feature: As a Cook, I want to ask a Chef to propose a Menu for my Occasion, so t
       When on Thursday at 10:00 premium Lena asks chef Marco for a Menu for Saturday at 19:00
       Then Marco's deadline is Friday 19:00
 
+    # R8.E3, time-out part active (backlog #2, user 2026-12-14); "Ana suggested" stays planned below (INV-30)
+    @B3-S06 @INV-35 @R8.E3
+    Scenario: Marco silent until Wednesday 18:00 — the request times out
+      Given on Monday at 18:00 premium Lena has asked chef Marco for a Menu for an Occasion a week later
+      When Marco stays silent until Wednesday 18:00
+      Then Lena's meal-plan request times out
+
     # R8.E3 planned (user, 2026-12-09): "Ana suggested" waits for INV-30 (step 6 F2); strict Cucumber fails a pending step.
     @planned @B3-S06 @INV-35 @INV-30 @R8.E3
     Scenario: Marco silent until Wednesday 18:00

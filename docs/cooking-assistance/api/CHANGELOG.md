@@ -1,5 +1,12 @@
 # Cook Assistance API — changelog
 
+## OpenAPI 1.0.24 — 2026-12-14 (step 4 r36, later-run backlog #2)
+
+| Change | Why |
+|---|---|
+| `rejectHelp` and `Rejection.nextChef`: passing a menu request on to another chef is planned (INV-30) and answered with 501 NOT_IMPLEMENTED until a Chef directory exists | O-15 (security review of increment 4): the spec promised passing the request on while the service answers 501; INV-30 waits for a Chef directory (user, 2026-12-14). Description only, not breaking |
+| `version` header accepts 1.0.24 (OpenAPI) | |
+
 ## OpenAPI 1.0.23 and AsyncAPI 1.0.19 — 2026-12-11 (step 4 r35, from step 14 of increment 4)
 
 | Change | Why |

@@ -30,6 +30,8 @@ user_stories:
     planned_examples: {R6.E2: client, R7.E4: later, R7.E5: later}
   US-CA-01c:
     examples: [R8.E1, R8.E2, R8.E6, R8.E7]
+    # R8.E3 stays planned as a whole: its time-out part has an active scenario since backlog #2
+    # (2026-12-14); "Ana suggested" waits for INV-30
     planned_examples: {R8.E3: later, R8.E4: later, R8.E5: later}
 rules: [INV-01, INV-02, INV-03, INV-04, INV-05, INV-06, INV-07, INV-08, INV-09, INV-10, INV-11, INV-12,
   INV-13, INV-14, INV-15, INV-16, INV-17, INV-18, INV-19, INV-20, INV-21, INV-22, INV-23, INV-24,
