@@ -1,6 +1,5 @@
 package org.larder.cookingassistance.domain.helprequest;
 
-import java.math.BigDecimal;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
@@ -21,9 +20,6 @@ public final class HelpRequest {
 
   // INV-31: a meal-plan request is made at least 48 h before the Occasion
   private static final Duration MIN_TIME_BEFORE_THE_OCCASION = Duration.ofHours(48);
-
-  // INV-27 (step 3 r36): the highest budget a Cook may give, in euro
-  private static final BigDecimal MAX_BUDGET = new BigDecimal("100000");
 
   private final HelpRequestId id;
   private final CookId requester;
@@ -132,10 +128,13 @@ public final class HelpRequest {
       Clock clock) {
     ensureTextGiven("title", title);
     ensureTextGiven("description", description);
+    ensureOccasionTextsGiven(occasion);
     ensurePremium(premium);
     ensureChefPicked(chef);
+    ensureNotAskingOneself(requester, chef);
     ensureOccasionFarEnough(occasion, clock.instant());
-    ensureBudgetWithinBounds(occasion.budget());
+    ensureBudgetWithinBounds(occasion);
+    ensureGuestsWithinBounds(occasion);
     ensureReviewOfLinkedLikeAPicture(reviewOf);
     return opened(
         id,
@@ -379,12 +378,16 @@ public final class HelpRequest {
   }
 
   // INV-27 (step 3 r36, SEC-25): a budget, when given, is 0 to 100,000 euro with at most 2 decimals
-  private static void ensureBudgetWithinBounds(BigDecimal budget) {
-    if (budget != null
-        && (budget.signum() < 0
-            || budget.compareTo(MAX_BUDGET) > 0
-            || budget.stripTrailingZeros().scale() > 2)) {
+  private static void ensureBudgetWithinBounds(Occasion occasion) {
+    if (occasion.budgetOutOfBounds()) {
       throw new BudgetOutOfBounds();
+    }
+  }
+
+  // INV-27 (step 3 r38, O-10): an Occasion is for 1 to 100 guests
+  private static void ensureGuestsWithinBounds(Occasion occasion) {
+    if (occasion.guestsOutOfBounds()) {
+      throw new GuestsOutOfBounds();
     }
   }
 
@@ -402,6 +405,13 @@ public final class HelpRequest {
     }
   }
 
+  // INV-36 (step 3 r38): a Cook who is also a Chef never asks themself for a Menu (US-CA-01 R4.E4)
+  private static void ensureNotAskingOneself(CookId requester, CookId chef) {
+    if (chef.equals(requester)) {
+      throw new OwnRequest();
+    }
+  }
+
   // INV-28: only a premium Cook can ask a Chef (US-CA-01 R3)
   private static void ensurePremium(boolean premium) {
     if (!premium) {
@@ -413,6 +423,21 @@ public final class HelpRequest {
   private static void ensureTextGiven(String field, String text) {
     if (!Note.saysSomething(text)) {
       throw new TextRequired(field);
+    }
+  }
+
+  // INV-40 (step 3 r38): an Occasion's name and tastes, when given, and each dietary need hold
+  // text
+  private static void ensureOccasionTextsGiven(Occasion occasion) {
+    ensureTextGivenIfPresent("occasion.name", occasion.name());
+    occasion.dietaryNeeds().forEach(need -> ensureTextGiven("occasion.dietaryNeeds", need));
+    ensureTextGivenIfPresent("occasion.tastes", occasion.tastes());
+  }
+
+  // INV-40: an optional text, when given, holds at least one non-blank character
+  private static void ensureTextGivenIfPresent(String field, String text) {
+    if (text != null) {
+      ensureTextGiven(field, text);
     }
   }
 
@@ -542,6 +567,23 @@ public final class HelpRequest {
     }
   }
 
+  // INV-34 (step 3 r38, O-12): a Chef answers again only after a rejection
+  private void ensureNoMenuPending(HelpProvider provider) {
+    boolean pending =
+        askedProviders.stream()
+            .anyMatch(asked -> asked.isFor(provider) && asked.state() == ProviderState.ANSWERED);
+    if (pending) {
+      throw new MenuAlreadyPending();
+    }
+  }
+
+  // INV-32 (step 3 r38, O-10): a Menu serves 1 to 100
+  private static void ensureServingsWithinBounds(MenuProposal menu) {
+    if (menu.servesOutOfBounds()) {
+      throw new ServingsOutOfBounds();
+    }
+  }
+
   // INV-37: an answer is of the kind of help that was asked for
   private void ensureAnswerOfTheRequestedKind(HelpType kind) {
     if (type != kind) {
@@ -576,10 +618,12 @@ public final class HelpRequest {
       HelpId helpId, HelpProvider provider, String answerTitle, MenuProposal answer, Clock clock) {
     Instant answeredAt = clock.instant();
     ensureProviderMayAnswer(provider, answeredAt);
+    ensureNoMenuPending(provider);
     ensureAnswerOfTheRequestedKind(HelpType.MENU_PROPOSAL);
     ensureTextGiven("answerTitle", answerTitle);
     ensureTextGiven("note", answer.note());
     ensureCoursesWithinBounds(answer);
+    ensureServingsWithinBounds(answer);
     ensureEveryCourseHasARecipe(answer);
     recordHelp(helpId, provider, answerTitle, answer, answeredAt);
   }

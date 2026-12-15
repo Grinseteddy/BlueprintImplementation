@@ -25,12 +25,14 @@ import org.larder.cookingassistance.domain.helprequest.AnswerTooLate;
 import org.larder.cookingassistance.domain.helprequest.ChefNotAllowed;
 import org.larder.cookingassistance.domain.helprequest.DeadlineNotPassed;
 import org.larder.cookingassistance.domain.helprequest.DomainRejection;
+import org.larder.cookingassistance.domain.helprequest.GuestsOutOfBounds;
 import org.larder.cookingassistance.domain.helprequest.HelpAlreadyRejected;
 import org.larder.cookingassistance.domain.helprequest.HelpNotInRequest;
 import org.larder.cookingassistance.domain.helprequest.HelpRequestId;
 import org.larder.cookingassistance.domain.helprequest.HelpRequestStatus;
 import org.larder.cookingassistance.domain.helprequest.IngredientRequired;
 import org.larder.cookingassistance.domain.helprequest.InvalidHelpRequestState;
+import org.larder.cookingassistance.domain.helprequest.MenuAlreadyPending;
 import org.larder.cookingassistance.domain.helprequest.NoHelpProviderChosen;
 import org.larder.cookingassistance.domain.helprequest.NoSubstituteProposed;
 import org.larder.cookingassistance.domain.helprequest.OwnRequest;
@@ -39,6 +41,7 @@ import org.larder.cookingassistance.domain.helprequest.PreparationStepRequired;
 import org.larder.cookingassistance.domain.helprequest.ProviderNotAsked;
 import org.larder.cookingassistance.domain.helprequest.RecipeRequired;
 import org.larder.cookingassistance.domain.helprequest.RejectionNoteRequired;
+import org.larder.cookingassistance.domain.helprequest.ServingsOutOfBounds;
 import org.larder.cookingassistance.domain.helprequest.SubstituteRejectedBefore;
 import org.larder.cookingassistance.domain.helprequest.SubstituteRequirementsRequired;
 import org.larder.cookingassistance.domain.helprequest.TooManyPictures;
@@ -87,11 +90,25 @@ class ProblemDetailsAdviceTest {
         Arguments.of(new DeadlineNotPassed(), 409, "INVALID_STATE", "INV-09"),
         Arguments.of(new HelpAlreadyRejected(), 409, "INVALID_STATE", "INV-39"),
         Arguments.of(new HelpNotInRequest(), 404, "NOT_FOUND", "INV-05"),
-        Arguments.of(new RejectionNoteRequired(), 422, "MISSING_FIELD", "INV-06"));
+        Arguments.of(new RejectionNoteRequired(), 422, "MISSING_FIELD", "INV-06"),
+        Arguments.of(new GuestsOutOfBounds(), 422, "VALIDATION_FAILED", "INV-27"),
+        Arguments.of(new ServingsOutOfBounds(), 422, "VALIDATION_FAILED", "INV-32"),
+        Arguments.of(new MenuAlreadyPending(), 409, "INVALID_STATE", "INV-34"));
   }
 
   @DisplayName(
-      "each of the 15 domain rejections -> its status (OWN_REQUEST, PROVIDER_NOT_ASKED 403; NOT_FOUND 404; INVALID_STATE 409; the rest 422), its code and its rule -- B3-S01,B3-S02,B3-S03,B3-S04,B3-S05,B3-S06 US-CA-03 op createHelpRequest,provideHelp,cancelHelpRequest,acceptHelp,rejectHelp")
+      "OWN_REQUEST -> 403 whose title names both: answering one's own request and asking oneself as the Chef -- B3-S02,B1-S01 US-CA-03,US-CA-01a INV-36 R4.E4 (step 3 r38) op provideHelp,createHelpRequest")
+  @Test
+  void ownRequestTitleNamesAskingOneself() {
+    ResponseEntity<Object> response =
+        new ProblemDetailsAdvice().handleDomainRejection(new OwnRequest());
+
+    assertThat(((ProblemDetail) response.getBody()).getTitle())
+        .isEqualTo("A cook never answers their own request nor asks themself as the Chef");
+  }
+
+  @DisplayName(
+      "each of the 18 domain rejections -> its status (OWN_REQUEST, PROVIDER_NOT_ASKED 403; NOT_FOUND 404; INVALID_STATE 409; the rest 422), its code and its rule -- B3-S01,B3-S02,B3-S03,B3-S04,B3-S05,B3-S06 US-CA-03 op createHelpRequest,provideHelp,cancelHelpRequest,acceptHelp,rejectHelp; US-CA-01a/b INV-27 INV-32 INV-34 (step 3 r38)")
   @ParameterizedTest(name = "{2} -> {1}")
   @MethodSource("rejections")
   void domainRejectionsMapToStatusCodeAndRule(
