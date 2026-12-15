@@ -79,7 +79,8 @@ Kinds: *quantitative* and *cardinality* rules get a property test in step 6.
 
 #### INV-36 — added in step 3: A Cook never answers their own request
 - **Slice / command:** B3-S02 · Provide Help · **kind:** other (applies to every board)
-- **Guard / outcome:** OwnRequest — the requester cannot provide Help to their own request
+- **Guard / outcome:** OwnRequest — the requester cannot provide Help to their own request. *(step 3 r38, 2026-12-15, later-run backlog #5, decided by the user:)* nor ask themself as the Chef of a meal-plan request (independent review of increment 4, Q-5; 403 OWN_REQUEST)
+- **Also shown by:** `US-CA-01 R4.E4` (step 3 r38)
 - **Sources:** board 'Cook cannot answer their own request' (B1–B4); decision D3; example added by the user 2026-10-31
   - `US-CA-03 S3.E1` **Given/When** Lena tries to answer her own request about step 4 **Then** refused, not her own request
 
@@ -246,7 +247,8 @@ Each asked provider has its own deadline. A provider's side times out alone, and
 #### INV-40 — added in step 3 r31: Texts are not blank
 - applies to every board (B1–B4); listed under B4 because its examples are US-CA-04's *(step 15 reverse check of increment 4, 2026-12-12)*
 - **Slice / command:** B3-S01, B2-S01, B4-S01, B1-S01 · Request help; B3-S02, B2-S02, B4-S02, B1-S02 · Provide Help · **kind:** other
-- **Guard / outcome:** a request's title and description, and an answer's title and its explanation or description, contain at least one non-blank character → MISSING_FIELD (INV-40), as INV-11's required fields
+- **Guard / outcome:** a request's title and description, and an answer's title and its explanation or description, contain at least one non-blank character → MISSING_FIELD (INV-40), as INV-11's required fields. *(step 3 r38, 2026-12-15, later-run backlog #5, decided by the user:)* so do a meal-plan request's Occasion name and tastes, when given, and each of its dietary needs (security review of increment 4, O-9); the name stays optional. The contract refuses them first (400 VALIDATION_FAILED)
+- **Also shown by:** `US-CA-01 R1.E3`, `US-CA-01 R1.E4` (step 3 r38)
 - **Sources:** security review of increment 3, observation O-1 (whitespace-only texts accepted); 2026-11-27, readiness gate of increment 4, decided by the user
   - `US-CA-04 S1.E1` **Given/When** Lena asks for help with the title "   " **Then** refused, the title is missing
   - `US-CA-04 S1.E2` **Given/When** Jonas answers with the explanation "  " **Then** refused, nothing saved
@@ -257,10 +259,13 @@ Each asked provider has its own deadline. A provider's side times out alone, and
 
 #### INV-27 — US-CA-01 R1: A request covers exactly one Occasion
 - **Slice / command:** B1-S01 · Request help meal plan · **kind:** cardinality
-- **Guard / outcome:** exactly one Occasion (date, guests, dietary needs, budget, tastes); *(step 3 r30, 2026-11-27, readiness gate of increment 4, decided by the user:)* the Occasion is part of the request: its name, date and time with its time zone, number of guests, dietary needs, budget and tastes as given by the Cook — nothing is read from another context. *(step 3 r36, 2026-12-11, from the security review of increment 4, SEC-25, decided by the user:)* the budget, when given, is an amount in euro from 0 to 100,000 with at most 2 decimals; any other is refused
+- **Guard / outcome:** exactly one Occasion (date, guests, dietary needs, budget, tastes); *(step 3 r30, 2026-11-27, readiness gate of increment 4, decided by the user:)* the Occasion is part of the request: its name, date and time with its time zone, number of guests, dietary needs, budget and tastes as given by the Cook — nothing is read from another context. *(step 3 r36, 2026-12-11, from the security review of increment 4, SEC-25, decided by the user:)* the budget, when given, is an amount in euro from 0 to 100,000 with at most 2 decimals; any other is refused. *(step 3 r38, 2026-12-15, later-run backlog #5, decided by the user:)* an Occasion is for 1 to 100 guests (security review of increment 4, O-10)
 - **Sources:** map
   - `US-CA-01 R1.E1` **Given/When** Lena asks Marco for a Menu for "Mother-in-law visiting", Sat 19:00, 4 guests, vegetarian, 60 € **Then** Marco gets the Occasion, no courses
   - `US-CA-01 R1.E2` **Given/When** Lena needs Menus for Saturday dinner and Sunday lunch **Then** two separate requests
+  - `US-CA-01 R1.E3` **Given/When** Lena's Occasion is named "   " **Then** refused, the Occasion's name says nothing (INV-40) *(step 3 r38, new)*
+  - `US-CA-01 R1.E4` **Given/When** Lena's Occasion lists the dietary need "  " or has the tastes "  " **Then** refused (INV-40) *(step 3 r38, new)*
+  - `US-CA-01 R1.E5` **Given/When** Lena's Occasion has 101 guests **Then** refused, an Occasion is for 1 to 100 guests *(step 3 r38, new)*
 
 #### INV-28 — US-CA-01 R3: Only a premium Cook can request; an open request closes when premium ends
 - **Slice / command:** B1-S01 · Request help meal plan · **kind:** other
@@ -277,6 +282,7 @@ Each asked provider has its own deadline. A provider's side times out alone, and
   - `US-CA-01 R4.E1` **Given/When** Lena picks Marco **Then** only Marco receives it
   - `US-CA-01 R4.E2` **Given/When** Lena asks Marco and Ana, accepts Marco's Menu **Then** Marco's closed, Ana's stays open
   - `US-CA-01 R4.E3` **Given/When** Lena closes Ana's request herself **Then** closed, Ana told
+  - `US-CA-01 R4.E4` **Given/When** Lena, who is also a Chef, picks herself **Then** refused, not her own request (INV-36), nothing sent *(step 3 r38, new)*
 
 #### INV-30 — US-CA-01 R5: Only Chefs who can answer in time can be selected, in their own time zone
 - **Slice / command:** B1-S01 · Request help meal plan · **kind:** other
@@ -297,12 +303,13 @@ Each asked provider has its own deadline. A provider's side times out alone, and
 
 #### INV-32 — US-CA-01 R2: The Chef proposes the courses and a recipe for each; Chefs never handle substitutions
 - **Slice / command:** B1-S02 · Provide Help · **kind:** cardinality
-- **Guard / outcome:** the Chef proposes the courses and a recipe for each (1..10 courses, glossary *(step 3 r29, 2026-11-27, readiness gate of increment 4, decided by the user)*); Chefs never handle substitutions; *(step 3 r28, 2026-11-27, readiness gate of increment 4, decided by the user:)* the Chef is told the Occasion's dietary needs and budget; the service does not check the Menu against them — the Cook judges by accepting or rejecting (INV-34)
+- **Guard / outcome:** the Chef proposes the courses and a recipe for each (1..10 courses, glossary *(step 3 r29, 2026-11-27, readiness gate of increment 4, decided by the user)*); Chefs never handle substitutions; *(step 3 r28, 2026-11-27, readiness gate of increment 4, decided by the user:)* the Chef is told the Occasion's dietary needs and budget; the service does not check the Menu against them — the Cook judges by accepting or rejecting (INV-34). *(step 3 r38, 2026-12-15, later-run backlog #5, decided by the user:)* a Menu serves 1 to 100 (security review of increment 4, O-10)
 - **Sources:** map; glossary course 1..10; red card Q1 deferred → increment 4
   - `US-CA-01 R2.E1` **Given/When** Marco proposes starter, main and dessert **Then** 3 courses, 3 recipes
   - `US-CA-01 R2.E2` **Given/When** Marco proposes main and dessert only **Then** valid 2-course Menu
   - `US-CA-01 R2.E3` **Given/When** Lena asks Marco for a crème fraîche substitute **Then** nothing goes to Marco; separate request to Community or Grandma Avatar
   - `US-CA-01 R2.E4` **Given/When** Marco proposes 11 courses **Then** refused, a Menu has at most 10 courses *(step 3 r29, new)*
+  - `US-CA-01 R2.E5` **Given/When** Marco's Menu serves 101 **Then** refused, a Menu serves 1 to 100 *(step 3 r38, new)*
 
 #### INV-33 — US-CA-01 R6: A Chef can review any Menu from the Grandma Avatar
 - **Slice / command:** B1-S01 · Request help meal plan · **kind:** other
@@ -313,7 +320,7 @@ Each asked provider has its own deadline. A provider's side times out alone, and
 
 #### INV-34 — US-CA-01 R7: An Answer is the complete Menu; the Cook accepts, rejects or leaves it
 - **Slice / command:** B3-S04 / B3-S05 / B3-S03 · Accept help / Reject help / Cancel; B3-S06 (an answered Menu never times out, R7.E2); B1-S02 · Provide Help (the Chef asked again answers again, R7.E3) *(step 15 reverse check of increment 4, 2026-12-12)* · **kind:** other
-- **Guard / outcome:** an Answer is the complete Menu; the Cook accepts (Closed), rejects (stays open, the Chef may answer again; may pass to another available Chef who doesn't see the first Menu) or leaves it (nothing expires once answered)
+- **Guard / outcome:** an Answer is the complete Menu; the Cook accepts (Closed), rejects (stays open, the Chef may answer again; may pass to another available Chef who doesn't see the first Menu) or leaves it (nothing expires once answered). *(step 3 r38, 2026-12-15, later-run backlog #5, decided by the user:)* a Chef answers again only after a rejection: a second Menu while their first waits for the Cook's decision is refused (409 INVALID_STATE; security review of increment 4, O-12)
 - **Sources:** map; red card Q2 deferred → increment 4
   - `US-CA-01 R7.E1` **Given/When** Lena accepts Marco's Menu **Then** request closed
   - `US-CA-01 R7.E2` **Given/When** Lena never responds **Then** Menu stays with her, nothing expires
@@ -322,6 +329,7 @@ Each asked provider has its own deadline. A provider's side times out alone, and
   - `US-CA-01 R7.E5` **Given/When** Lena tries to pass it to Sam, away next week **Then** Sam not offered
   - `US-CA-01 R7.E6` **Given/When** Lena rejects Fri 21:00, Occasion Sat 19:00 **Then** the request is cancelled — no time left before the Occasion; Lena is told *(step 3 r27: was "deadline Sun 21:00, note 22 h to the Occasion"; the graph's Ex_EM01_R7_E6 still says so)*
   - `US-CA-01 R7.E7` **Given/When** Lena cancels before any answer **Then** withdrawn, Marco told
+  - `US-CA-01 R7.E8` **Given/When** Marco sends a second Menu before Lena decides on his first **Then** refused, his first waits for her decision *(step 3 r38, new)*
 
 ### US-CA-01c
 
