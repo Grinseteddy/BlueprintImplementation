@@ -17,6 +17,8 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.larder.cookingassistance.application.fakes.InMemoryHelpRequestRepository;
 import org.larder.cookingassistance.domain.helprequest.AskedProvider;
 import org.larder.cookingassistance.domain.helprequest.HelpProviderType;
@@ -897,6 +899,27 @@ class HelpRequestsControllerTest {
                         "\"title\": \"Menu for my mother-in-law\"", "\"title\": \"   \"")))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+
+    assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID)).isEmpty();
+  }
+
+  @DisplayName(
+      "MENU_PROPOSAL with a title of only NBSP, zero-width space + BOM, em space or ideographic space -> 400 VALIDATION_FAILED naming /title, nothing saved (spec pattern, INV-40) -- B1-S01 US-CA-01a INV-40 (step 3 r39) op createHelpRequest")
+  @ParameterizedTest
+  @ValueSource(strings = {"\\u00A0\\u00A0", "\\u200B\\uFEFF", "\\u2003", "\\u3000"})
+  void mealPlanRequestWithATitleOfUnicodeBlanksIs400(String jsonEscapedBlank) throws Exception {
+    mvc.perform(
+            post("/help-requests")
+                .header(AUTHORIZATION, LENA_AS_PREMIUM_COOK)
+                .header("version", "1.0.2")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    LENAS_MEAL_PLAN_REQUEST.replace(
+                        "\"title\": \"Menu for my mother-in-law\"",
+                        "\"title\": \"" + jsonEscapedBlank + "\"")))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+        .andExpect(jsonPath("$.detail").value(containsString("/title")));
 
     assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID)).isEmpty();
   }

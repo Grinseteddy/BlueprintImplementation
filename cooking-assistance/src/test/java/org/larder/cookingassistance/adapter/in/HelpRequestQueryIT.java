@@ -22,6 +22,8 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.larder.cookingassistance.adapter.in.rest.SpecSchemas;
 import org.larder.cookingassistance.adapter.out.persistence.PersistenceTestApplication;
 import org.larder.cookingassistance.adapter.out.persistence.PostgresTestContainer;
@@ -852,6 +854,25 @@ class HelpRequestQueryIT {
     assertThat(previous.get(0).get("text").asText()).isEqualTo("too heavy");
     assertThat(previous.get(0).get("helpRequestLink").asText())
         .isEqualTo("http://localhost/help-requests/" + HelpRequests.HELP_REQUEST_ID.value());
+  }
+
+  @DisplayName(
+      "Lena rejected mascarpone \"too heavy\" on creme fraiche; next week she asks about \"creme fraiche\" + tab or NBSP + \"Creme fraiche\" + zero-width space -> previousNotes holds \"too heavy\" (outer blanks as INV-40, the same in SQL as in the domain) -- B3-S05 US-CA-02 INV-15 R5.E3 S3 (step 3 r39) op getHelpRequestById")
+  @ParameterizedTest
+  @ValueSource(strings = {"creme fraiche\t", "\u00A0Creme fraiche\u200B"})
+  void previousNotesMatchANameWithOuterBlanks(String sameName) throws Exception {
+    Clock monday2000 = Clock.fixed(Instant.parse("2026-11-09T19:00:00Z"), ZoneOffset.UTC);
+    HelpRequest earlier = HelpRequests.lenaAsksForASubstitute(HelpProviderType.GRANDMA_AVATAR);
+    HelpRequests.grandmaProposes(earlier, HelpRequests.gramsOf("mascarpone", "200"));
+    earlier.reject(HelpRequests.HELP_ID, "too heavy", monday2000);
+    helpRequests.save(earlier);
+    helpRequests.save(lenaAsksAboutMushroomSauceNextWeek(sameName));
+
+    String body = read(MUSHROOM_SAUCE_REQUEST_ID.value().toString(), LENA_READING, 200);
+
+    JsonNode previous = new ObjectMapper().readTree(body).get("previousNotes");
+    assertThat(previous).as("previousNotes").isNotNull().hasSize(1);
+    assertThat(previous.get(0).get("text").asText()).isEqualTo("too heavy");
   }
 
   @DisplayName(

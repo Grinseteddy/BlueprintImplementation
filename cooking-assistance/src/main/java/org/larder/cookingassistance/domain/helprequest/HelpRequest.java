@@ -421,7 +421,7 @@ public final class HelpRequest {
 
   // INV-40: a text holds at least one non-blank character (step 3 r31)
   private static void ensureTextGiven(String field, String text) {
-    if (!Note.saysSomething(text)) {
+    if (!Text.isGiven(text)) {
       throw new TextRequired(field);
     }
   }
@@ -475,10 +475,10 @@ public final class HelpRequest {
     if (ingredient == null) {
       throw new IngredientRequired();
     }
-    if (ingredientName == null || ingredientName.isBlank()) {
+    if (!Text.isGiven(ingredientName)) {
       throw new IngredientNameRequired();
     }
-    if (substituteRequirements == null || substituteRequirements.isBlank()) {
+    if (!Text.isGiven(substituteRequirements)) {
       throw new SubstituteRequirementsRequired();
     }
   }
@@ -696,7 +696,7 @@ public final class HelpRequest {
     ensureNotFinal();
     Instant cancelledAt = clock.instant();
     // D-3 (step 13): a blank note says nothing and is treated as no note
-    Optional<String> said = note.filter(Note::saysSomething);
+    Optional<String> said = note.filter(Text::isGiven);
     // INV-07, INV-08, INV-16, INV-25: the cancellation note is kept and shown to providers and on
     // future requests
     said.ifPresent(text -> notes.add(Note.cancellation(text, cancelledAt)));
@@ -778,7 +778,7 @@ public final class HelpRequest {
 
   // INV-06: a rejection says what didn't work (step 3 r5)
   private static void ensureNoteGiven(String note) {
-    if (!Note.saysSomething(note)) {
+    if (!Text.isGiven(note)) {
       throw new RejectionNoteRequired();
     }
   }

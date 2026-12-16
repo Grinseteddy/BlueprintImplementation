@@ -172,6 +172,21 @@ class GrandmaHelpProvidedConsumerTest {
   }
 
   @DisplayName(
+      "an answerTitle of only a zero-width space and a word joiner -> DEAD_LETTER by the contract (InvalidMessage, spec pattern), nothing changed -- B3-S02 US-CA-03 INV-40 (step 3 r39) op consumeGrandmaHelpProvided")
+  @Test
+  @ExtendWith(OutputCaptureExtension.class)
+  void anInvisibleAnswerTitleIsRefusedByTheContract(CapturedOutput output) {
+    String invisibleTitle =
+        GRANDMAS_ANSWER.replace(
+            "\"answerTitle\": \"Butter in a thin stream\",",
+            "\"answerTitle\": \"\\u200B\\u2060\",");
+
+    expectDeadLetteredWithoutEffect(HEADERS, bytes(invisibleTitle));
+
+    assertThat(output).contains("InvalidMessage");
+  }
+
+  @DisplayName(
       "L5 a message that can never succeed -> DEAD_LETTER and one WARN line with its message id and the reason, never the answer's text -- B3-S02 US-CA-03 OWASP-A09 QS-14 SEC-06 ADR0015")
   @Test
   void deadLetterIsLogged() {

@@ -31,7 +31,7 @@ public record Substitute(
   private Set<String> names() {
     return substituteIngredients.stream()
         .map(SubstituteIngredient::name)
-        .map(name -> name.strip().toLowerCase(Locale.ROOT))
+        .map(name -> Text.withoutOuterBlanks(name).toLowerCase(Locale.ROOT))
         .collect(Collectors.toSet());
   }
 }
