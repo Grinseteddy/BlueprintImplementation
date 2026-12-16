@@ -158,6 +158,12 @@ Feature: As a Cook, I want to ask a help provider for help with my kitchen catas
       Then the catastrophe request is refused, the title is missing
       And no catastrophe request is sent
 
+    @B4-S01 @INV-40 @S1.E3
+    Scenario: Lena asks for help with a title of only non-breaking and zero-width spaces (step 3 r39)
+      When Lena asks the Community about her burnt roast chicken with a title of only non-breaking and zero-width spaces
+      Then the catastrophe request is refused, the title is missing
+      And no catastrophe request is sent
+
     @B4-S02 @INV-40 @S1.E2
     Scenario: Jonas answers with the explanation "  "
       Given Lena asked for help with her burnt roast chicken
