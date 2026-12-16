@@ -9,7 +9,7 @@ info:
 
     Clients must be tolerant readers: ignore unknown fields and handle unknown enum values
     (status, type and error codes can grow in later minor versions).
-  version: 1.0.25
+  version: 1.0.26
   contact:
     name: Annegret Junker
     email: annegret.junker@larder.org
@@ -511,8 +511,8 @@ components:
       description: Version of the API the client was built against.
       schema:
         type: string
-        default: "1.0.25"
-        enum: ["1.0.0", "1.0.1", "1.0.2", "1.0.3", "1.0.4", "1.0.5", "1.0.6", "1.0.7", "1.0.8", "1.0.9", "1.0.10", "1.0.11", "1.0.12", "1.0.13", "1.0.14", "1.0.15", "1.0.16", "1.0.17", "1.0.18", "1.0.19", "1.0.20", "1.0.21", "1.0.22", "1.0.23", "1.0.24", "1.0.25"]
+        default: "1.0.26"
+        enum: ["1.0.0", "1.0.1", "1.0.2", "1.0.3", "1.0.4", "1.0.5", "1.0.6", "1.0.7", "1.0.8", "1.0.9", "1.0.10", "1.0.11", "1.0.12", "1.0.13", "1.0.14", "1.0.15", "1.0.16", "1.0.17", "1.0.18", "1.0.19", "1.0.20", "1.0.21", "1.0.22", "1.0.23", "1.0.24", "1.0.25", "1.0.26"]
 
   schemas:
     HelpType:
@@ -642,7 +642,7 @@ components:
         name:
           description: Short name of the occasion; when given, at least one non-blank character (INV-40).
           type: string
-          pattern: '[\s\S]*\S[\s\S]*'
+          pattern: '[\s\S]*[^\t\n\x0B\f\r \x85\u00A0\u1680\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF][\s\S]*'
           maxLength: 200
           examples:
             - Mother-in-law visiting
@@ -664,7 +664,7 @@ components:
           type: array
           items:
             type: string
-            pattern: '[\s\S]*\S[\s\S]*'
+            pattern: '[\s\S]*[^\t\n\x0B\f\r \x85\u00A0\u1680\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF][\s\S]*'
             maxLength: 100
           maxItems: 20
           examples:
@@ -679,7 +679,7 @@ components:
         tastes:
           description: Tastes and preferences of the guests; when given, at least one non-blank character (INV-40).
           type: string
-          pattern: '[\s\S]*\S[\s\S]*'
+          pattern: '[\s\S]*[^\t\n\x0B\f\r \x85\u00A0\u1680\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF][\s\S]*'
           maxLength: 2000
 
     HelpRequestInvariants:
@@ -954,7 +954,7 @@ components:
           description: Short headline telling help providers what the request is about.
           type: string
           minLength: 1
-          pattern: '[\s\S]*\S[\s\S]*'
+          pattern: '[\s\S]*[^\t\n\x0B\f\r \x85\u00A0\u1680\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF][\s\S]*'
           maxLength: 200
           examples:
             - How do I keep the sauce from splitting?
@@ -965,7 +965,7 @@ components:
           description: The cook's own account of the situation and what went wrong.
           type: string
           minLength: 1
-          pattern: '[\s\S]*\S[\s\S]*'
+          pattern: '[\s\S]*[^\t\n\x0B\f\r \x85\u00A0\u1680\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF][\s\S]*'
           maxLength: 5000
         recipe:
           description: |
@@ -1162,7 +1162,7 @@ components:
           description: Explanation of how to carry out the step.
           type: string
           minLength: 1
-          pattern: '[\s\S]*\S[\s\S]*'
+          pattern: '[\s\S]*[^\t\n\x0B\f\r \x85\u00A0\u1680\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF][\s\S]*'
           maxLength: 5000
           examples:
             - butter in a thin stream
@@ -1189,7 +1189,7 @@ components:
           description: What the cook should do to rescue the meal.
           type: string
           minLength: 1
-          pattern: '[\s\S]*\S[\s\S]*'
+          pattern: '[\s\S]*[^\t\n\x0B\f\r \x85\u00A0\u1680\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF][\s\S]*'
           maxLength: 5000
           examples:
             - cut off the burnt part, make a fresh sauce
@@ -1249,7 +1249,7 @@ components:
           description: Advice of the chef accompanying the menu.
           type: string
           minLength: 1
-          pattern: '[\s\S]*\S[\s\S]*'
+          pattern: '[\s\S]*[^\t\n\x0B\f\r \x85\u00A0\u1680\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF][\s\S]*'
           maxLength: 5000
           examples:
             - Be careful, prepare everything
@@ -1385,7 +1385,7 @@ components:
           description: Short headline of the answer.
           type: string
           minLength: 1
-          pattern: '[\s\S]*\S[\s\S]*'
+          pattern: '[\s\S]*[^\t\n\x0B\f\r \x85\u00A0\u1680\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF][\s\S]*'
           maxLength: 200
           examples:
             - Butter in a thin stream

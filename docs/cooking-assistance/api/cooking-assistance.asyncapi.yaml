@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Cooking Assistance
-  version: 1.0.20
+  version: 1.0.21
   description: |
     Event-driven API of the Cooking Assistance bounded context. It provides help
     for cooks in planning and preparation of meals and dinners: cooks create help
@@ -694,7 +694,7 @@ components:
       properties:
         name:
           type: string
-          pattern: '[\s\S]*\S[\s\S]*'
+          pattern: '[\s\S]*[^\t\n\x0B\f\r \x85\u00A0\u1680\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF][\s\S]*'
           maxLength: 200
           description: Short name of the occasion; when given, at least one non-blank character (INV-40)
         dateTime:
@@ -712,7 +712,7 @@ components:
           description: Dietary needs of the guests; each has at least one non-blank character (INV-40)
           items:
             type: string
-            pattern: '[\s\S]*\S[\s\S]*'
+            pattern: '[\s\S]*[^\t\n\x0B\f\r \x85\u00A0\u1680\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF][\s\S]*'
             maxLength: 100
         budget:
           type: number
@@ -721,7 +721,7 @@ components:
           description: Budget for the meal, in euro - 0 to 100,000 with at most 2 decimals (INV-27)
         tastes:
           type: string
-          pattern: '[\s\S]*\S[\s\S]*'
+          pattern: '[\s\S]*[^\t\n\x0B\f\r \x85\u00A0\u1680\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF][\s\S]*'
           maxLength: 2000
           description: Tastes and preferences of the guests; when given, at least one non-blank character (INV-40)
 
@@ -757,7 +757,7 @@ components:
         title:
           type: string
           minLength: 1
-          pattern: '[\s\S]*\S[\s\S]*'
+          pattern: '[\s\S]*[^\t\n\x0B\f\r \x85\u00A0\u1680\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF][\s\S]*'
           maxLength: 200
           description: Short headline telling help providers what the request is about
           examples:
@@ -768,7 +768,7 @@ components:
         description:
           type: string
           minLength: 1
-          pattern: '[\s\S]*\S[\s\S]*'
+          pattern: '[\s\S]*[^\t\n\x0B\f\r \x85\u00A0\u1680\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF][\s\S]*'
           maxLength: 5000
           description: What went wrong, in the cook's own words
           examples:
@@ -869,7 +869,7 @@ components:
         answerTitle:
           type: string
           minLength: 1
-          pattern: '[\s\S]*\S[\s\S]*'
+          pattern: '[\s\S]*[^\t\n\x0B\f\r \x85\u00A0\u1680\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF][\s\S]*'
           maxLength: 200
           description: Short headline of the answer
           examples:
@@ -1084,7 +1084,7 @@ components:
         answerTitle:
           type: string
           minLength: 1
-          pattern: '[\s\S]*\S[\s\S]*'
+          pattern: '[\s\S]*[^\t\n\x0B\f\r \x85\u00A0\u1680\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF][\s\S]*'
           maxLength: 200
           description: Short headline of the answer
         answer:
@@ -1209,7 +1209,7 @@ components:
         description:
           type: string
           minLength: 1
-          pattern: '[\s\S]*\S[\s\S]*'
+          pattern: '[\s\S]*[^\t\n\x0B\f\r \x85\u00A0\u1680\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF][\s\S]*'
           maxLength: 5000
           description: How to carry out the step
           examples:
@@ -1243,7 +1243,7 @@ components:
         explanation:
           type: string
           minLength: 1
-          pattern: '[\s\S]*\S[\s\S]*'
+          pattern: '[\s\S]*[^\t\n\x0B\f\r \x85\u00A0\u1680\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF][\s\S]*'
           maxLength: 5000
           description: What the cook should do to rescue the meal
           examples:
@@ -1276,7 +1276,7 @@ components:
         note:
           type: string
           minLength: 1
-          pattern: '[\s\S]*\S[\s\S]*'
+          pattern: '[\s\S]*[^\t\n\x0B\f\r \x85\u00A0\u1680\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF][\s\S]*'
           maxLength: 5000
           description: Advice of the chef accompanying the menu
           examples:

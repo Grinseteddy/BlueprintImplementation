@@ -9,11 +9,10 @@
 #
 # oasdiff-err-ignore.txt: breaking changes decided as exceptions (ADR0014 addition, step 14 of
 # increment 2), one line per operation and property, each matching exactly one oasdiff error.
-# INV-32 (later-run backlog #5, step 4 r37): a Menu serves at most 100 (provideHelp and Grandma's message).
-# Once the change is on main the base carries it and the lines match nothing; remove them with the next
-# change (as the SEC-20, SEC-24 and INV-40 r28 lines were). createHelpRequest's Occasion changes (guests at
-# most 100, the non-blank pattern on name, dietary needs and tastes) are only warnings (oasdiff compares the
-# allOf branches one at a time), and the gate fails on errors only, so they need no line.
+# Empty since step 4 r38 (later-run backlog #6): the INV-32 servings lines of step 4 r37 match nothing
+# once on main and went with the next spec change (as the SEC-20, SEC-24 and INV-40 r28 lines did). The
+# INV-40 r39 pattern change is a warning for oasdiff (request/response-property-pattern-changed), and the
+# gate fails on errors only, so it needs no line.
 set -euo pipefail
 
 base_ref="$1"
