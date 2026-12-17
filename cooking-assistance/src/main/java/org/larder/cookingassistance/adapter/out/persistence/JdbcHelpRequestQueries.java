@@ -33,6 +33,7 @@ import org.larder.cookingassistance.domain.helprequest.IngredientId;
 import org.larder.cookingassistance.domain.helprequest.Note;
 import org.larder.cookingassistance.domain.helprequest.Occasion;
 import org.larder.cookingassistance.domain.helprequest.RecipeId;
+import org.larder.cookingassistance.domain.helprequest.Text;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -60,12 +61,23 @@ class JdbcHelpRequestQueries implements HelpRequestQueries {
   private static final String ABOUT_THE_SAME_STEP_OF_THE_SAME_RECIPE =
       "earlier.recipe = read.recipe and earlier.how_to_step = read.how_to_step";
 
+  // INV-40 (step 3 r39): the outer blanks the domain strips, in the read side's SQL
+  private static final String WITHOUT_OUTER_BLANKS =
+      "lower(regexp_replace(%s, '^"
+          + Text.BLANK_CHARACTER
+          + "+|"
+          + Text.BLANK_CHARACTER
+          + "+$', '', 'g'))";
+
   /**
    * INV-15 (R5.E3): the earlier request is about an ingredient of the same name, in any recipe, as
-   * the request read; S3: a name matches without case or outer spaces.
+   * the request read; S3: a name matches without case or outer blanks (step 3 r39: those of INV-40,
+   * as the domain strips them).
    */
   private static final String ABOUT_AN_INGREDIENT_OF_THE_SAME_NAME =
-      "lower(trim(earlier.ingredient_name)) = lower(trim(read.ingredient_name))";
+      WITHOUT_OUTER_BLANKS.formatted("earlier.ingredient_name")
+          + " = "
+          + WITHOUT_OUTER_BLANKS.formatted("read.ingredient_name");
 
   /**
    * INV-24 (step 3 r21): the earlier request is a catastrophe about the same recipe as the

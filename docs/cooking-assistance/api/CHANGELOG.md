@@ -1,5 +1,14 @@
 # Cook Assistance API — changelog
 
+## OpenAPI 1.0.26 and AsyncAPI 1.0.21 — 2026-12-16 (step 4 r38, later-run backlog #6)
+
+| Change | Why |
+|---|---|
+| Every non-blank text (both specs; the request's `title` and `description`, the answers' texts, the Occasion's name, dietary needs and tastes): `pattern: '[\s\S]*[^\t\n\x0B\f\r \x85\u00A0\u1680\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF][\s\S]*'` instead of `[\s\S]*\S[\s\S]*` — at least one character that is neither a Unicode space (NBSP, U+202F, U+2007, U+3000 and the like, tab and line breaks included) nor invisible (zero-width space, non-joiner, joiner, word joiner, BOM). Written without `\s`, which JDK, ECMA-262 and Python regexes read differently | INV-40 (step 3 r39, security review O-1 and O-8): a text of only NBSP or zero-width characters counted as given, and the JDK's `\S` let em and ideographic spaces through the contract that the service then refused with 422 instead of 400 (user, 2026-12-15) |
+| `version` header accepts 1.0.26 (OpenAPI) | |
+
+Narrower for a client sending such texts. oasdiff reports a changed pattern as a warning only, so `tools/contract/oasdiff-err-ignore.txt` is empty again (the servings lines of 1.0.25 match nothing on main).
+
 ## OpenAPI 1.0.25 and AsyncAPI 1.0.20 — 2026-12-15 (step 4 r37, later-run backlog #5)
 
 | Change | Why |

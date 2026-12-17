@@ -712,6 +712,14 @@ public class CatastropheSteps {
     lenaAsksWithoutRecipe(title, BURNT_ON_THE_BOTTOM, "COMMUNITY");
   }
 
+  // INV-40 (step 3 r39): NBSP, zero-width space, NBSP - invisible in Gherkin, so named here
+  @When(
+      "Lena asks the Community about her burnt roast chicken with a title of only non-breaking and"
+          + " zero-width spaces")
+  public void lenaAsksWithAnInvisibleTitle() {
+    lenaAsksWithTheTitle("\u00A0\u200B\u00A0");
+  }
+
   @Then("the catastrophe request is refused, the title is missing")
   public void refusedTheTitleIsMissing() {
     assertThat(lastResponse.getStatusCode().value()).isEqualTo(400);

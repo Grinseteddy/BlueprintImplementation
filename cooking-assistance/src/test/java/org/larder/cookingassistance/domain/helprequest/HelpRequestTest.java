@@ -15,6 +15,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Help Request aggregate — increment 0, walking skeleton (US-CA-03, B3-S01 + B3-S02).
@@ -786,13 +788,14 @@ class HelpRequestTest {
     }
 
     @DisplayName(
-        "Lena cancels with the note '   ' (blank) -> treated as no note: HelpRequestCancelled without a note, no notes kept -- B3-S03 US-CA-03 INV-08 R7.E2 (step 13, D-3)")
-    @Test
-    void blankCancellationNoteIsNoNote() {
+        "Lena cancels with a blank note ('   ', NBSP, ideographic space, zero-width) -> treated as no note: HelpRequestCancelled without a note, no notes kept -- B3-S03 US-CA-03 INV-08 R7.E2 (step 13, D-3; step 3 r39)")
+    @ParameterizedTest
+    @ValueSource(strings = {"   ", "\u00A0\u3000", "\u200B"})
+    void blankCancellationNoteIsNoNote(String blank) {
       HelpRequest request = lenaAsksGrandmaAboutStep4();
       request.pullEvents();
 
-      request.cancel(Optional.of("   "), FRIDAY_18_10);
+      request.cancel(Optional.of(blank), FRIDAY_18_10);
 
       assertThat(request.pullEvents())
           .singleElement()
@@ -1092,14 +1095,15 @@ class HelpRequestTest {
     }
 
     @DisplayName(
-        "Lena rejects Grandma's answer with a blank note -> RejectionNoteRequired (rule INV-06), status stays ANSWERED, no event -- B3-S05 US-CA-03 INV-06 (step 3 r5)")
-    @Test
-    void rejectionNeedsANote() {
+        "Lena rejects Grandma's answer with a blank note ('   ', zero-width + word joiner, NBSP) -> RejectionNoteRequired (rule INV-06), status stays ANSWERED, no event -- B3-S05 US-CA-03 INV-06 (step 3 r5, r39)")
+    @ParameterizedTest
+    @ValueSource(strings = {"   ", "\u200B\u2060", "\u00A0"})
+    void rejectionNeedsANote(String blank) {
       HelpRequest request = lenaAsksGrandmaAboutStep4();
       grandmaExplainsStep4(request);
       request.pullEvents();
 
-      assertThatThrownBy(() -> request.reject(HELP_ID, "   ", at("2026-11-06T20:00")))
+      assertThatThrownBy(() -> request.reject(HELP_ID, blank, at("2026-11-06T20:00")))
           .isInstanceOfSatisfying(
               RejectionNoteRequired.class,
               rejection -> {
@@ -1695,6 +1699,72 @@ class HelpRequestTest {
               assertThat(rejected.code()).isEqualTo("MISSING_FIELD");
               assertThat(rejected.field()).isEqualTo("title");
             });
+  }
+
+  @DisplayName(
+      "a preparation-step request whose title is only Unicode spaces (NBSP and the like) or invisible characters (zero-width, word joiner, BOM) -> rejected with TextRequired (rule INV-40) naming the title -- B3-S01 US-CA-03 INV-40 (step 3 r39)")
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "\t",
+        "\n",
+        "\013",
+        "\f",
+        "\r",
+        " ",
+        "\u0085",
+        "\u00A0",
+        "\u1680",
+        "\u2000",
+        "\u200A",
+        "\u2028",
+        "\u2029",
+        "\u202F",
+        "\u205F",
+        "\u3000",
+        "\u200B",
+        "\u200C",
+        "\u200D",
+        "\u2060",
+        "\uFEFF",
+        "\u00A0\u200B \t\uFEFF"
+      })
+  void aPreparationStepTitleOfOnlyBlankCharactersIsNotGiven(String blank) {
+    assertThatThrownBy(
+            () ->
+                HelpRequest.requestHelpWithPreparationStep(
+                    HELP_REQUEST_ID,
+                    LENA,
+                    blank,
+                    "Step 4 of my Hollandaise keeps splitting",
+                    HOLLANDAISE,
+                    STEP_4,
+                    Set.of(HelpProviderType.GRANDMA_AVATAR),
+                    FRIDAY_18_00))
+        .isInstanceOfSatisfying(
+            TextRequired.class,
+            rejected -> {
+              assertThat(rejected.rule()).isEqualTo("INV-40");
+              assertThat(rejected.field()).isEqualTo("title");
+            });
+  }
+
+  @DisplayName(
+      "a preparation-step request with the title NBSP + \"Hollandaise\" + zero-width space -> accepted, the title kept as written -- B3-S01 US-CA-03 INV-40 (step 3 r39)")
+  @Test
+  void aTitleWithAVisibleCharacterAmongBlankOnesIsGiven() {
+    HelpRequest request =
+        HelpRequest.requestHelpWithPreparationStep(
+            HELP_REQUEST_ID,
+            LENA,
+            "\u00A0Hollandaise\u200B",
+            "Step 4 of my Hollandaise keeps splitting",
+            HOLLANDAISE,
+            STEP_4,
+            Set.of(HelpProviderType.GRANDMA_AVATAR),
+            FRIDAY_18_00);
+
+    assertThat(request.title()).isEqualTo("\u00A0Hollandaise\u200B");
   }
 
   @DisplayName(

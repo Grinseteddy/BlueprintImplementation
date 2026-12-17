@@ -251,10 +251,10 @@ class HelpRequestIngredientTest {
   }
 
   @DisplayName(
-      "no or blank substitute requirements -> rejected with SubstituteRequirementsRequired, rule INV-11 -- B2-S01 US-CA-02 INV-11")
+      "no or blank substitute requirements (spaces, NBSP, zero-width, BOM) -> rejected with SubstituteRequirementsRequired, rule INV-11 -- B2-S01 US-CA-02 INV-11 (step 3 r39)")
   @ParameterizedTest
   @NullSource
-  @ValueSource(strings = {"   "})
+  @ValueSource(strings = {"   ", "\u00A0\u202F", "\u200B\uFEFF"})
   void substituteRequirementsAreRequired(String requirements) {
     assertThatThrownBy(() -> lenasRequest(requirements, Set.of(HelpProviderType.GRANDMA_AVATAR)))
         .isInstanceOfSatisfying(
@@ -437,10 +437,10 @@ class HelpRequestIngredientTest {
   }
 
   @DisplayName(
-      "a substitute ingredient with a blank name -> rejected with NoSubstituteProposed, rule INV-12, no Help -- B2-S02 US-CA-02 INV-12 (step 3 r13)")
+      "a substitute ingredient with a blank name (spaces, NBSP, zero-width, BOM) -> rejected with NoSubstituteProposed, rule INV-12, no Help -- B2-S02 US-CA-02 INV-12 (step 3 r13, r39)")
   @ParameterizedTest
   @NullSource
-  @ValueSource(strings = {"", "   "})
+  @ValueSource(strings = {"", "   ", "\u00A0\u202F", "\u200B\uFEFF"})
   void aSubstituteIngredientHasAName(String blank) {
     HelpRequest request = lenasRequest("200 g, not available", Set.of(HelpProviderType.COMMUNITY));
 
@@ -1066,14 +1066,16 @@ class HelpRequestIngredientTest {
   }
 
   @DisplayName(
-      "\" Mascarpone\" after \"mascarpone\" -> SubstituteRejectedBefore -- B2-S02 US-CA-02 INV-15")
-  @Test
-  void namesAreComparedWithoutCaseOrOuterSpace() {
+      "\" Mascarpone\", \"mascarpone\" + NBSP, zero-width space + \"Mascarpone\" + BOM, tab + \"mascarpone\" after \"mascarpone\" -> SubstituteRejectedBefore -- B2-S02 US-CA-02 INV-15 (step 3 r39: outer blank characters as INV-40)")
+  @ParameterizedTest
+  @ValueSource(
+      strings = {" Mascarpone", "mascarpone\u00A0", "\u200BMascarpone\uFEFF", "\tmascarpone"})
+  void namesAreComparedWithoutCaseOrOuterSpace(String sameName) {
     HelpRequest request = bothAsked();
     grandmaProposes(request, single("mascarpone"));
     request.reject(HelpRequests.HELP_ID, "too heavy", MONDAY_19_00);
 
-    assertThatThrownBy(() -> jonasProposes(request, single(" Mascarpone")))
+    assertThatThrownBy(() -> jonasProposes(request, single(sameName)))
         .isInstanceOf(SubstituteRejectedBefore.class);
   }
 
@@ -1334,10 +1336,10 @@ class HelpRequestIngredientTest {
   }
 
   @DisplayName(
-      "no ingredient name, an empty or a blank one -> rejected with IngredientNameRequired, rule INV-11, code MISSING_FIELD -- B2-S01 US-CA-02 INV-11 (step 3 r15)")
+      "no ingredient name, an empty or a blank one (spaces, NBSP, zero-width, BOM) -> rejected with IngredientNameRequired, rule INV-11, code MISSING_FIELD -- B2-S01 US-CA-02 INV-11 (step 3 r15, r39)")
   @ParameterizedTest
   @NullSource
-  @ValueSource(strings = {"", "   "})
+  @ValueSource(strings = {"", "   ", "\u00A0\u202F", "\u200B\uFEFF"})
   void anIngredientNameIsRequired(String ingredientName) {
     assertThatThrownBy(
             () ->

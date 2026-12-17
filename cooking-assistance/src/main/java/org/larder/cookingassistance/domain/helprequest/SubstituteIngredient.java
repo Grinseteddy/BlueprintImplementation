@@ -6,7 +6,7 @@ import java.math.BigDecimal;
 public record SubstituteIngredient(String name, BigDecimal value, Unit unit) {
 
   boolean hasName() {
-    return name != null && !name.isBlank();
+    return Text.isGiven(name);
   }
 
   /** INV-12 (step 3 r19, SEC-20): an amount a kitchen can use, and one that stays readable. */

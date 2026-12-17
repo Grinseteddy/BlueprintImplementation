@@ -1,2 +1,0 @@
-POST /help-requests/{helpRequestId}/helps the `answer/oneOf[#/components/schemas/MenuProposal]/servings` request property's max was set to `100.00`
-POST /consumeGrandmaHelpProvided the `answer/oneOf[#/components/schemas/MenuProposal]/servings` request property's max was set to `100.00`
