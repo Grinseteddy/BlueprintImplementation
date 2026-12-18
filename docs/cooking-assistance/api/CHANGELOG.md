@@ -1,5 +1,17 @@
 # Cook Assistance API — changelog
 
+## OpenAPI 1.0.27 and AsyncAPI 1.0.22 — 2026-12-17 (step 4 r39, later-run backlog #9)
+
+| Change | Why |
+|---|---|
+| `ingredientName` (request and read model; AsyncAPI HelpRequestCreated) and `SubstituteIngredient.name` (both specs): the INV-40 non-blank pattern of 1.0.26 | INV-11, INV-12 (step 3 r40): a blank name was the domain's 422 (MISSING_FIELD, VALIDATION_FAILED) after the contract had passed it; now 400 VALIDATION_FAILED, as every other text (user, 2026-12-17) |
+| `createHelpRequest` names 422 MISSING_FIELD (blank substitute requirements); `provideHelp` names 422 VALIDATION_FAILED (an amount finer than 3 decimals); `rejectHelp` names 422 MISSING_FIELD (a blank note) | error contract gaps 2 and 3 (reviews of increments 1 and 2, A-3): codes the service answered that the operations did not list |
+| `Problem.code`: VALIDATION_FAILED is 400 for a body that breaks the schema and 422 for a domain rule the schema cannot express; ERROR is listed (a status the error map has no entry for) | gaps 1 and 3 (drift 10 of increment 0): one code under two statuses, now said; the container's fallback code was unlisted |
+| Errors the service or its container answer without a handler of their own: one table — 406 NOT_ACCEPTABLE "The requested media type is not offered", 413 PAYLOAD_TOO_LARGE, 503 SERVICE_UNAVAILABLE, other 5xx INTERNAL_ERROR, any other status ERROR "The request could not be handled"; sentence titles, no reason phrases; a container 405 carries `Allow` from the spec (ADR0019 addition) | gaps 4–6 (P1–P3, Tomcat `Allow`, transport titles): the container answered reason phrases, CONTENT_TOO_LARGE and INTERNAL_ERROR for a 503 |
+| `version` header accepts 1.0.27 (OpenAPI) | |
+
+Narrower for a client sending a blank name: `request-property-pattern-added` is an oasdiff error for `provideHelp` and Grandma's `consumeGrandmaHelpProvided`; the QS-15 exception (ADR0014 addition) names both lines in `tools/contract/oasdiff-err-ignore.txt`. The `createHelpRequest` change is a warning (allOf).
+
 ## OpenAPI 1.0.26 and AsyncAPI 1.0.21 — 2026-12-16 (step 4 r38, later-run backlog #6)
 
 | Change | Why |

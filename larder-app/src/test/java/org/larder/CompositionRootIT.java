@@ -73,7 +73,7 @@ class CompositionRootIT {
   }
 
   @DisplayName(
-      "B3 TRACE /help-requests with a valid token, refused by Tomcat -> 405 application/problem+json METHOD_NOT_ALLOWED, not 401 from the error dispatch -- B3-S01 US-CA-03 edge (step 12, Schemathesis)")
+      "B3 TRACE /help-requests with a valid token, refused by Tomcat -> 405 application/problem+json METHOD_NOT_ALLOWED with the error map's title and Allow: GET, POST from the spec, not 401 from the error dispatch -- B3-S01 US-CA-03 edge (step 12, Schemathesis; backlog #9, ADR0019)")
   @Test
   void traceIsMethodNotAllowed() throws Exception {
     String token =
@@ -87,5 +87,9 @@ class CompositionRootIT {
     assertThat(response).startsWith("HTTP/1.1 405");
     assertThat(response).containsIgnoringCase("Content-Type: application/problem+json");
     assertThat(response).contains("\"code\":\"METHOD_NOT_ALLOWED\"");
+    // backlog #9 (step 4 r39): the error map's title and, as ADR0019 for OPTIONS, the spec's
+    // methods
+    assertThat(response).contains("\"title\":\"The method is not allowed for this resource\"");
+    assertThat(response).containsPattern("(?im)^Allow: GET, POST\\r?$");
   }
 }

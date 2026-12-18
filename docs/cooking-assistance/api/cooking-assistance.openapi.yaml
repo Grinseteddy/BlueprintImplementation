@@ -9,7 +9,7 @@ info:
 
     Clients must be tolerant readers: ignore unknown fields and handle unknown enum values
     (status, type and error codes can grow in later minor versions).
-  version: 1.0.26
+  version: 1.0.27
   contact:
     name: Annegret Junker
     email: annegret.junker@larder.org
@@ -84,7 +84,8 @@ paths:
         - NOT_PREMIUM: only premium cooks may ask a chef (the access token's claim `premium` is true, ADR0012);
         - OCCASION_TOO_CLOSE: a menu request needs at least 48 h before the occasion;
         - CHEF_UNAVAILABLE: the chef cannot answer before the deadline (planned: INV-30 waits for a Chef calendar);
-        - VALIDATION_FAILED (rule INV-27): a budget with more than 2 decimals.
+        - VALIDATION_FAILED (rule INV-27): a budget with more than 2 decimals;
+        - MISSING_FIELD (rule INV-11): substitute requirements of only blank characters.
       security:
         - oAuth2:
             - help:write
@@ -232,7 +233,8 @@ paths:
         - 409 INVALID_STATE: the request (which the caller may read) is CLOSED or CANCELLED, or the caller's side has timed out,
           or the chef's menu still waits for the cook's decision (INV-34: a chef answers again only after a rejection);
         - 422 ANSWER_DOES_NOT_MATCH_REQUEST: answerType, recipe, howToStep or ingredient differ from the request;
-        - 422 SUBSTITUTE_REJECTED_BEFORE: a substitute the cook rejected earlier is proposed again.
+        - 422 SUBSTITUTE_REJECTED_BEFORE: a substitute the cook rejected earlier is proposed again;
+        - 422 VALIDATION_FAILED (rule INV-12): a substitute amount with more than 3 decimals.
         A body that breaks the schema (e.g. more than 10 images) is answered with 400 VALIDATION_FAILED.
       security:
         - oAuth2:
@@ -351,7 +353,8 @@ paths:
         For a menu request the requester may pass the request on to another available chef (nextChef),
         who does not see the rejected menu — planned (INV-30): until a Chef directory exists, a rejection
         with nextChef is answered with 501 NOT_IMPLEMENTED.
-        Only the requester may reject (403 NOT_REQUESTER); the request must be ANSWERED (409 INVALID_STATE).
+        Only the requester may reject (403 NOT_REQUESTER); the request must be ANSWERED (409 INVALID_STATE);
+        a note of only blank characters is answered with 422 MISSING_FIELD (INV-06).
         A caller who may not read the request (SEC-18) gets 404 NOT_FOUND as for an unknown id (ADR0013, SEC-26); the 403 and 409 answers are for callers who may read it.
       security:
         - oAuth2:
@@ -511,8 +514,8 @@ components:
       description: Version of the API the client was built against.
       schema:
         type: string
-        default: "1.0.26"
-        enum: ["1.0.0", "1.0.1", "1.0.2", "1.0.3", "1.0.4", "1.0.5", "1.0.6", "1.0.7", "1.0.8", "1.0.9", "1.0.10", "1.0.11", "1.0.12", "1.0.13", "1.0.14", "1.0.15", "1.0.16", "1.0.17", "1.0.18", "1.0.19", "1.0.20", "1.0.21", "1.0.22", "1.0.23", "1.0.24", "1.0.25", "1.0.26"]
+        default: "1.0.27"
+        enum: ["1.0.0", "1.0.1", "1.0.2", "1.0.3", "1.0.4", "1.0.5", "1.0.6", "1.0.7", "1.0.8", "1.0.9", "1.0.10", "1.0.11", "1.0.12", "1.0.13", "1.0.14", "1.0.15", "1.0.16", "1.0.17", "1.0.18", "1.0.19", "1.0.20", "1.0.21", "1.0.22", "1.0.23", "1.0.24", "1.0.25", "1.0.26", "1.0.27"]
 
   schemas:
     HelpType:
@@ -852,9 +855,10 @@ components:
           examples:
             - 8956b2e5-8d0c-470e-ae9c-6071bd7c5b0d
         ingredientName:
-          description: Name of the ingredient to be substituted, as the recipe has it. Only for the type Ingredient Substitute.
+          description: Name of the ingredient to be substituted, as the recipe has it; at least one non-blank character (INV-11, INV-40). Only for the type Ingredient Substitute.
           type: string
           minLength: 1
+          pattern: '[\s\S]*[^\t\n\x0B\f\r \x85\u00A0\u1680\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF][\s\S]*'
           maxLength: 200
         substituteRequirements:
           description: What a substitute must meet, e.g. amount, availability or the guests' diet. Only for the type Ingredient Substitute.
@@ -982,9 +986,10 @@ components:
           type: string
           format: uuid
         ingredientName:
-          description: Name of the ingredient to be substituted, as the recipe has it. Only for the type Ingredient Substitute.
+          description: Name of the ingredient to be substituted, as the recipe has it; at least one non-blank character (INV-11, INV-40). Only for the type Ingredient Substitute.
           type: string
           minLength: 1
+          pattern: '[\s\S]*[^\t\n\x0B\f\r \x85\u00A0\u1680\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF][\s\S]*'
           maxLength: 200
         substituteRequirements:
           description: What a substitute must meet. Only for the type Ingredient Substitute.
@@ -1073,9 +1078,10 @@ components:
         - unit
       properties:
         name:
-          description: Name of the ingredient to use instead.
+          description: Name of the ingredient to use instead; at least one non-blank character (INV-12, INV-40).
           type: string
           minLength: 1
+          pattern: '[\s\S]*[^\t\n\x0B\f\r \x85\u00A0\u1680\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF][\s\S]*'
           maxLength: 200
           examples:
             - yogurt
@@ -1460,10 +1466,12 @@ components:
             Machine-readable domain error code, e.g. CHEF_NOT_ALLOWED, MISSING_FIELD, FIELD_NOT_ALLOWED (planned: kinds of help with fields of their own), TOO_MANY_PICTURES,
             INVALID_PICTURE_LINK,
             NOT_PREMIUM, OCCASION_TOO_CLOSE, CHEF_UNAVAILABLE, OWN_REQUEST, PROVIDER_NOT_ASKED, NOT_REQUESTER,
-            INVALID_STATE, ANSWER_DOES_NOT_MATCH_REQUEST, SUBSTITUTE_REJECTED_BEFORE, VALIDATION_FAILED,
+            INVALID_STATE, ANSWER_DOES_NOT_MATCH_REQUEST, SUBSTITUTE_REJECTED_BEFORE,
+            VALIDATION_FAILED (400 for a body that breaks this schema, 422 for a domain rule the schema
+            cannot express, as a budget finer than a cent),
             CONCURRENT_UPDATE, NOT_AUTHORIZED, INSUFFICIENT_SCOPE, UNAUTHENTICATED, NOT_FOUND, METHOD_NOT_ALLOWED,
             UNSUPPORTED_MEDIA_TYPE, NOT_ACCEPTABLE, PAYLOAD_TOO_LARGE, INTERNAL_ERROR, NOT_IMPLEMENTED,
-            SERVICE_UNAVAILABLE.
+            SERVICE_UNAVAILABLE, ERROR (any other status the service has no entry for).
             The list may grow.
           type: string
           examples:

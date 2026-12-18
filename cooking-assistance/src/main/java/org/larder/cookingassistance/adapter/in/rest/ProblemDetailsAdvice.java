@@ -237,19 +237,12 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
   }
 
   /**
-   * An error the map does not name answers the nearest named entry: a server error is an internal
-   * error, a bad request a validation failure; any other status names the code, its reason phrase
-   * the title. The headers Spring set stay.
+   * An error the map does not name answers the transport table the container uses too (backlog #9):
+   * a 503 is unavailable, any other server error internal, the named transport statuses their
+   * entries, any other status ERROR. The headers Spring set stay.
    */
   private static ResponseEntity<Object> unnamedError(
       HttpStatusCode statusCode, HttpHeaders headers) {
-    HttpStatus status = HttpStatus.valueOf(statusCode.value());
-    if (status.is5xxServerError()) {
-      return NamedProblem.INTERNAL_ERROR.response(status, headers);
-    }
-    if (status == HttpStatus.BAD_REQUEST) {
-      return NamedProblem.VALIDATION_FAILED.response(headers);
-    }
-    return Problems.response(status, status.name(), status.getReasonPhrase(), headers);
+    return ContainerProblems.response(HttpStatus.valueOf(statusCode.value()), headers);
   }
 }
