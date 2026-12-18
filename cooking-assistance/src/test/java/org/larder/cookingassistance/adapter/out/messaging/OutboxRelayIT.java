@@ -2,6 +2,7 @@ package org.larder.cookingassistance.adapter.out.messaging;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -163,6 +164,25 @@ class OutboxRelayIT {
         .containsExactly(B.toString());
     assertThat(List.of(isPublished(a1), isPublished(a2), isPublished(b1)))
         .containsExactly(false, false, true);
+  }
+
+  @DisplayName(
+      "U1 the broker returns A1 (no queue bound to cooking-assistance.help-request.created) -> A1 leaves the pending rows: published_at set, attempts 0, last_error names the channel, not dead-lettered; A2 of the same help request goes out in the same run -- B3-S01 US-CA-03 ADR0015; backlog #8")
+  @Test
+  void anUnroutedRowIsSentAndReleasesItsHelpRequest() {
+    long a1 = pending(A, "HelpRequestCreated", OutboxPayloads.helpRequestCreated(A));
+    long a2 = pending(A, "HelpProvided", OutboxPayloads.helpProvided(A));
+    publisher.unrouteNext();
+
+    relayAt(NOON).runOnce();
+
+    Delivery unrouted = delivery(a1);
+    assertThat(unrouted.published()).as("published").isTrue();
+    assertThat(unrouted.attempts()).as("attempts").isZero();
+    assertThat(unrouted.lastError())
+        .isEqualTo("no queue is bound for cooking-assistance.help-request.created");
+    assertThat(unrouted.deadLetteredAt()).as("dead-lettered").isNull();
+    assertThat(isPublished(a2)).as("A2 published").isTrue();
   }
 
   @DisplayName(
@@ -487,5 +507,70 @@ class OutboxRelayIT {
             line ->
                 assertThat(line.getMDCPropertyMap()).containsEntry("helpRequestId", A.toString()));
     assertThat(MDC.get("helpRequestId")).isNull();
+  }
+
+  @DisplayName(
+      "U2 the broker returns A1 -> exactly one WARN line naming the row id, the event type and the channel, without a stack trace -- B3-S01 US-CA-03 ADR0015 QS-14; backlog #8")
+  @Test
+  void anUnroutedRowIsLoggedOnceWithoutAStackTrace() {
+    long a1 = pending(A, "HelpRequestCreated", OutboxPayloads.helpRequestCreated(A));
+    publisher.unrouteNext();
+
+    List<ILoggingEvent> lines = relayLogLines(() -> relayAt(NOON).runOnce());
+
+    assertThat(lines)
+        .filteredOn(line -> line.getLevel().isGreaterOrEqual(Level.WARN))
+        .singleElement()
+        .satisfies(
+            line -> {
+              assertThat(line.getLevel()).isEqualTo(Level.WARN);
+              assertThat(line.getFormattedMessage())
+                  .contains(
+                      String.valueOf(a1),
+                      "HelpRequestCreated",
+                      "cooking-assistance.help-request.created");
+              assertThat(line.getThrowableProxy()).as("stack trace").isNull();
+            });
+  }
+
+  @DisplayName(
+      "L1 the broker rejects A1 at 12:00:00 and again at 12:00:01 -> one WARN line in all, at the first failure, naming the row id, the event type and the reason, without a stack trace; the second failure is not a WARN -- B3-S01 US-CA-03 ADR0015 QS-14; backlog #8 (O-14)")
+  @Test
+  void aBrokerFailureIsLoggedOncePerRowWithoutAStackTrace() {
+    long a1 = pending(A, "HelpRequestCreated", OutboxPayloads.helpRequestCreated(A));
+
+    List<ILoggingEvent> lines =
+        relayLogLines(
+            () -> {
+              publisher.rejectNext();
+              relayAt(NOON).runOnce();
+              publisher.rejectNext();
+              relayAt(NOON.plusSeconds(1)).runOnce();
+            });
+
+    assertThat(delivery(a1).attempts()).as("attempts").isEqualTo(2);
+    assertThat(lines)
+        .filteredOn(line -> line.getLevel().isGreaterOrEqual(Level.WARN))
+        .singleElement()
+        .satisfies(
+            line -> {
+              assertThat(line.getFormattedMessage())
+                  .contains(
+                      String.valueOf(a1), "HelpRequestCreated", "broker rejected the message");
+              assertThat(line.getThrowableProxy()).as("stack trace").isNull();
+            });
+  }
+
+  private static List<ILoggingEvent> relayLogLines(Runnable run) {
+    ListAppender<ILoggingEvent> lines = new ListAppender<>();
+    lines.start();
+    Logger relayLog = (Logger) LoggerFactory.getLogger(OutboxRelay.class);
+    relayLog.addAppender(lines);
+    try {
+      run.run();
+    } finally {
+      relayLog.detachAppender(lines);
+    }
+    return lines.list;
   }
 }

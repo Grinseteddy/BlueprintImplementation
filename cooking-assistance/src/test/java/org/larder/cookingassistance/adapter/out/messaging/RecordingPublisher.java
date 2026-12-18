@@ -11,6 +11,7 @@ class RecordingPublisher implements MessagePublisher {
   private final List<OutgoingMessage> published = new ArrayList<>();
   private boolean loseNextConfirm;
   private boolean rejectNext;
+  private boolean unrouteNext;
   private volatile CountDownLatch entered;
   private volatile CountDownLatch release;
   private volatile long delayMillis;
@@ -33,6 +34,10 @@ class RecordingPublisher implements MessagePublisher {
     if (rejectNext) {
       rejectNext = false;
       throw new IllegalStateException("broker rejected the message");
+    }
+    if (unrouteNext) {
+      unrouteNext = false;
+      throw new UnroutableMessage(message.channel());
     }
     published.add(message);
     if (loseNextConfirm) {
@@ -71,6 +76,11 @@ class RecordingPublisher implements MessagePublisher {
   /** The broker refuses the next message; nothing is published. */
   synchronized void rejectNext() {
     rejectNext = true;
+  }
+
+  /** The broker confirms the next message but returns it: no queue is bound to its channel. */
+  synchronized void unrouteNext() {
+    unrouteNext = true;
   }
 
   /** The next message reaches the broker, but its confirm does not reach the relay. */

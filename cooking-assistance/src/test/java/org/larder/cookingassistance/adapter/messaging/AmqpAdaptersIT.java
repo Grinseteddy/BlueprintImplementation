@@ -19,6 +19,7 @@ import org.larder.cookingassistance.adapter.in.messaging.GrandmaHelpProvidedCons
 import org.larder.cookingassistance.adapter.in.messaging.Outcome;
 import org.larder.cookingassistance.adapter.out.messaging.MessagePublisher;
 import org.larder.cookingassistance.adapter.out.messaging.OutgoingMessage;
+import org.larder.cookingassistance.adapter.out.messaging.UnroutableMessage;
 import org.larder.cookingassistance.adapter.out.persistence.PersistenceTestApplication;
 import org.larder.cookingassistance.adapter.out.persistence.PostgresTestContainer;
 import org.larder.cookingassistance.domain.helprequest.HelpProviderType;
@@ -138,11 +139,12 @@ class AmqpAdaptersIT {
   }
 
   @DisplayName(
-      "A3 an unroutable message (no queue bound) throws (operation binding mandatory: true) -- B3-S01 US-CA-03 ADR0015 AsyncAPI persistentPublish")
+      "A3 an unroutable message (no queue bound) throws UnroutableMessage naming its channel (operation binding mandatory: true) -- B3-S01 US-CA-03 ADR0015 AsyncAPI persistentPublish; backlog #8")
   @Test
   void unroutableMessageIsRefused() {
     assertThatThrownBy(() -> publisher.publish(message("cooking-assistance.nobody-listens")))
-        .isInstanceOf(RuntimeException.class);
+        .isInstanceOf(UnroutableMessage.class)
+        .hasMessage("no queue is bound for cooking-assistance.nobody-listens");
   }
 
   @DisplayName(

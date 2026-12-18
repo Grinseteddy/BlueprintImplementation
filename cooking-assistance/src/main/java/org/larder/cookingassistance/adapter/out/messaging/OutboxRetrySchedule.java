@@ -13,8 +13,11 @@ class OutboxRetrySchedule {
     this.jdbc = jdbc;
   }
 
-  /** ADR0015 L5: a broker error is retried later, never dead-lettered. */
-  void afterBrokerError(OutboxRecord row, RuntimeException error, OffsetDateTime now) {
+  /**
+   * ADR0015 L5: a broker error is retried later, never dead-lettered; returns how many times the
+   * row has failed now.
+   */
+  int afterBrokerError(OutboxRecord row, RuntimeException error, OffsetDateTime now) {
     int failures =
         jdbc.sql("select attempts from outbox where id = :id")
                 .param("id", row.id())
@@ -29,6 +32,7 @@ class OutboxRetrySchedule {
         .param("nextAttemptAt", now.plus(backoffAfter(failures)))
         .param("id", row.id())
         .update();
+    return failures;
   }
 
   /**
