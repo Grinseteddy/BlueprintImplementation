@@ -70,3 +70,8 @@ QS-04, QS-08, QS-10, QS-14
 
 ## Addition (step 9, increment 2, 2026-11-09, decided by the user)
 - **A repeated rejected substitute from the Grandma Avatar is ignored, not dead-lettered** (INV-15). The answer is acknowledged with one INFO line holding the message id and the rejection's type; the request stays as it is. A repeat is a normal event, and neither a retry nor someone reading the dead-letter queue could change it. A broken answer, such as a blank ingredient name, is still dead-lettered.
+
+## Addition (later-run backlog #8, 2026-12-18, decided by the user)
+
+- **An unroutable publish is no broker error.** When the broker confirms a mandatory message but returns it because no queue is bound to its channel, nobody subscribes to that channel yet: the row counts as sent (`published_at` set, `last_error` = "no queue is bound for <channel>", not dead-lettered, `attempts` unchanged), and the help request's later rows go out. Until now it was retried like a broker error and held back every later message of its help request — a channel whose consumer does not exist yet (Notification, backlog #7) would have stopped them for good. A consumer that binds later receives only later messages; an unrouted row is replayed by runbook (README).
+- **One log line per row.** A broker error is logged once per row, at WARN on its first failure, with row id, event type and reason and without a stack trace (the reason is in `last_error`); later failures of the row log at DEBUG. An unrouted row logs one WARN. Dead letters stay ERROR (L5). This ends the ERROR/stack-trace flood of an unbound channel (security review of increment 4, O-14).
