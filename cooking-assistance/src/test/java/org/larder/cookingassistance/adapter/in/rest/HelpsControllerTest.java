@@ -531,17 +531,20 @@ class HelpsControllerTest {
   }
 
   @DisplayName(
-      "a name of only spaces -> 422 VALIDATION_FAILED, rule INV-12, no Help -- B2-S02 US-CA-02 INV-12 (step 3 r13) op provideHelp")
-  @Test
-  void aBlankNameIsARuleViolation() throws Exception {
+      "a substitute name of only spaces or NBSP -> 400 VALIDATION_FAILED from the spec's non-blank pattern, naming the name, no Help -- B2-S02 US-CA-02 INV-12 (step 3 r13; backlog #9, step 4 r39) op provideHelp")
+  @ParameterizedTest
+  @ValueSource(strings = {"   ", "\\u00A0"})
+  void aBlankNameBreaksTheContract(String jsonEscapedBlank) throws Exception {
     lenasIngredientRequestIsStored();
 
-    expectRejection(
-        JONAS_AS_COMMUNITY,
-        proposing(substitute("   ", "200", "GRAM")),
-        422,
-        "VALIDATION_FAILED",
-        "INV-12");
+    expectValidationFailed(proposing(substitute(jsonEscapedBlank, "200", "GRAM")));
+    mvc.perform(
+            post("/help-requests/" + REQUEST_ID + "/helps")
+                .header(AUTHORIZATION, JONAS_AS_COMMUNITY)
+                .header("version", "1.0.3")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(proposing(substitute(jsonEscapedBlank, "200", "GRAM"))))
+        .andExpect(jsonPath("$.detail").value(containsString("/name")));
   }
 
   @DisplayName(

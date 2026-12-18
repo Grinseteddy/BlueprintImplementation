@@ -480,12 +480,15 @@ class GrandmaHelpProvidedConsumerTest {
   }
 
   @DisplayName(
-      "a name of only spaces from Grandma -> DEAD_LETTER (NoSubstituteProposed), nothing changed -- B2-S02 US-CA-02 INV-12 (step 3 r13) op consumeGrandmaHelpProvided")
+      "a name of only spaces from Grandma -> DEAD_LETTER by the contract (InvalidMessage, the spec's non-blank pattern), nothing changed -- B2-S02 US-CA-02 INV-12 (step 3 r13; backlog #9, step 4 r39) op consumeGrandmaHelpProvided")
   @Test
-  void aBlankNameFromGrandmaIsDeadLettered() {
+  @ExtendWith(OutputCaptureExtension.class)
+  void aBlankNameFromGrandmaIsDeadLettered(CapturedOutput output) {
     lenasIngredientRequestToGrandmaIsStored();
 
     expectDeadLetteredWithoutEffect(HEADERS, bytes(grandmaProposes("   ", "200", "GRAM")));
+
+    assertThat(output).contains("InvalidMessage");
   }
 
   @DisplayName(

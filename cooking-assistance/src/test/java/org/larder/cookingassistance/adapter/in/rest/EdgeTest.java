@@ -70,7 +70,8 @@ class EdgeTest {
     mvc.perform(get("/recipes").header(AUTHORIZATION, LENA).header("version", "1.0.3"))
         .andExpect(status().isNotFound())
         .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+        .andExpect(jsonPath("$.title").value("Resource not found"));
   }
 
   @DisplayName(
@@ -81,7 +82,8 @@ class EdgeTest {
         .andExpect(status().isMethodNotAllowed())
         .andExpect(header().string("Allow", allOf(containsString("GET"), containsString("POST"))))
         .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-        .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"));
+        .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"))
+        .andExpect(jsonPath("$.title").value("The method is not allowed for this resource"));
   }
 
   @DisplayName(
@@ -96,7 +98,8 @@ class EdgeTest {
                 .content("help me"))
         .andExpect(status().isUnsupportedMediaType())
         .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-        .andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"));
+        .andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"))
+        .andExpect(jsonPath("$.title").value("The content type is not supported"));
   }
 
   @DisplayName(
@@ -111,7 +114,8 @@ class EdgeTest {
                 .content("{not json"))
         .andExpect(status().isBadRequest())
         .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+        .andExpect(jsonPath("$.title").value("The request does not match the API contract"));
   }
 
   @DisplayName(
@@ -146,7 +150,7 @@ class EdgeTest {
   }
 
   @DisplayName(
-      "GET /help-requests/{id} accepting only application/xml -> 406 NOT_ACCEPTABLE Problem -- B3-S01 US-CA-03 edge")
+      "GET /help-requests/{id} accepting only application/xml -> 406 NOT_ACCEPTABLE Problem titled \"The requested media type is not offered\" -- B3-S01 US-CA-03 edge; backlog #9 (step 4 r39)")
   @Test
   void unacceptableMediaTypeIsNotAcceptable() throws Exception {
     mvc.perform(
@@ -156,7 +160,8 @@ class EdgeTest {
                 .accept(MediaType.APPLICATION_XML))
         .andExpect(status().isNotAcceptable())
         .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-        .andExpect(jsonPath("$.code").value("NOT_ACCEPTABLE"));
+        .andExpect(jsonPath("$.code").value("NOT_ACCEPTABLE"))
+        .andExpect(jsonPath("$.title").value("The requested media type is not offered"));
   }
 
   @DisplayName(

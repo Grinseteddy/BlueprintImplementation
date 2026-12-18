@@ -15,6 +15,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.larder.cookingassistance.application.HelpRequestNotFound;
 import org.larder.cookingassistance.application.HelpRequestNotReadable;
@@ -51,6 +52,7 @@ import org.springframework.core.MethodParameter;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -61,7 +63,9 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.context.request.ServletWebRequest;
+import org.springframework.web.context.request.async.AsyncRequestTimeoutException;
 import org.springframework.web.method.annotation.ExceptionHandlerMethodResolver;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * The error map (OpenAPI 1.0.14 Problem codes, P11): each domain rejection -> status, code and
@@ -310,6 +314,37 @@ class ProblemDetailsAdviceTest {
     assertThat(problem.getStatus()).isEqualTo(500);
     assertThat(problem.getProperties()).containsEntry("code", "INTERNAL_ERROR");
     assertThat(problem.getType()).hasToString("https://larder.org/problems/internal-error");
+  }
+
+  @DisplayName(
+      "Spring's own 503 (async request timed out) -> 503 SERVICE_UNAVAILABLE \"Service unavailable\", as the container's 503 -- backlog #9 P3 (step 4 r39)")
+  @Test
+  void frameworkServiceUnavailableKeepsItsEntry() throws Exception {
+    ProblemDetail problem = frameworkError(new AsyncRequestTimeoutException());
+
+    assertThat(problem.getStatus()).isEqualTo(503);
+    assertThat(problem.getProperties()).containsEntry("code", "SERVICE_UNAVAILABLE");
+    assertThat(problem.getTitle()).isEqualTo("Service unavailable");
+  }
+
+  @DisplayName(
+      "Spring's own 404, 413 or 414 that no handler names -> the container's entry: NOT_FOUND \"Resource not found\", PAYLOAD_TOO_LARGE with its sentence title, ERROR \"The request could not be handled\" -- backlog #9 (step 4 r39, one error map)")
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "404 | NOT_FOUND         | Resource not found",
+        "413 | PAYLOAD_TOO_LARGE | The request body is larger than 1 MB",
+        "414 | ERROR             | The request could not be handled"
+      })
+  void frameworkErrorsFollowTheContainersMap(int status, String code, String title)
+      throws Exception {
+    ProblemDetail problem =
+        frameworkError(new ResponseStatusException(HttpStatusCode.valueOf(status)));
+
+    assertThat(problem.getStatus()).isEqualTo(status);
+    assertThat(problem.getProperties()).containsEntry("code", code);
+    assertThat(problem.getTitle()).isEqualTo(title);
   }
 
   @DisplayName(

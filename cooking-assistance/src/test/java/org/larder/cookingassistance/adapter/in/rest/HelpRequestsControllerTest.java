@@ -584,9 +584,10 @@ class HelpRequestsControllerTest {
   }
 
   @DisplayName(
-      "an ingredientName of only spaces -> 422 MISSING_FIELD, rule INV-11, nothing saved -- B2-S01 US-CA-02 INV-11 op createHelpRequest")
-  @Test
-  void aBlankIngredientNameIsARuleViolation() throws Exception {
+      "an ingredientName of only spaces or zero-width spaces -> 400 VALIDATION_FAILED from the spec's non-blank pattern, naming /ingredientName, nothing saved -- B2-S01 US-CA-02 INV-11 (backlog #9, step 4 r39) op createHelpRequest")
+  @ParameterizedTest
+  @ValueSource(strings = {"   ", "\\u200B\\u200B"})
+  void aBlankIngredientNameBreaksTheContract(String jsonEscapedBlank) throws Exception {
     mvc.perform(
             post("/help-requests")
                 .header(AUTHORIZATION, LENA_AS_COOK)
@@ -594,11 +595,12 @@ class HelpRequestsControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     LENAS_INGREDIENT_REQUEST.replace(
-                        "\"ingredientName\": \"creme fraiche\"", "\"ingredientName\": \"   \"")))
-        .andExpect(status().is(422))
+                        "\"ingredientName\": \"creme fraiche\"",
+                        "\"ingredientName\": \"" + jsonEscapedBlank + "\"")))
+        .andExpect(status().isBadRequest())
         .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-        .andExpect(jsonPath("$.code").value("MISSING_FIELD"))
-        .andExpect(jsonPath("$.rule").value("INV-11"));
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+        .andExpect(jsonPath("$.detail").value(containsString("/ingredientName")));
     assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID)).isEmpty();
   }
 

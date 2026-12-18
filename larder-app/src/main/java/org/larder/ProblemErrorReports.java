@@ -3,16 +3,15 @@ package org.larder;
 import java.io.IOException;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
-import java.util.Locale;
 import org.apache.catalina.connector.Request;
 import org.apache.catalina.connector.Response;
 import org.apache.catalina.core.StandardHost;
 import org.apache.catalina.valves.ErrorReportValve;
+import org.larder.cookingassistance.adapter.in.rest.ContainerProblems;
 import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
 import org.springframework.boot.web.server.WebServerFactoryCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpStatus;
 
 /**
  * Errors Tomcat answers before Spring sees the request (a header line breaking RFC 9112, say) are
@@ -41,6 +40,10 @@ class ProblemErrorReports {
       }
       try {
         response.setContentType("application/problem+json");
+        // ADR0019, backlog #9: Allow names the spec's methods for the path, not Tomcat's
+        if (status == 405) {
+          response.setHeader("Allow", ContainerProblems.allowFor(request.getRequestURI()));
+        }
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         Writer writer = response.getReporter();
         if (writer != null) {
@@ -51,25 +54,9 @@ class ProblemErrorReports {
       }
     }
 
-    /** The error map's entry for a status the container answers itself. */
-    private static String problem(int status) {
-      if (status == 400) {
-        return body("VALIDATION_FAILED", "The request does not match the API contract", status);
-      }
-      if (status >= 500) {
-        return body("INTERNAL_ERROR", "Unexpected error", status);
-      }
-      HttpStatus known = HttpStatus.resolve(status);
-      return known == null
-          ? body("ERROR", "Error", status)
-          : body(known.name(), known.getReasonPhrase(), status);
-    }
-
-    /** The Problem as JSON; the type is the code in kebab case, as the module writes it. */
-    private static String body(String code, String title, int status) {
-      String type = code.toLowerCase(Locale.ROOT).replace('_', '-');
-      return "{\"type\":\"https://larder.org/problems/%s\",\"title\":\"%s\",\"status\":%d,\"code\":\"%s\"}"
-          .formatted(type, title, status, code);
+    /** The error map's entry for a status the container answers itself (backlog #9, P1-P3). */
+    static String problem(int status) {
+      return ContainerProblems.json(status);
     }
   }
 }

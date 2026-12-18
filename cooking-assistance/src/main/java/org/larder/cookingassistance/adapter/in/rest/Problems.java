@@ -16,12 +16,15 @@ final class Problems {
 
   static ProblemDetail of(HttpStatus status, String code, String title) {
     ProblemDetail problem = ProblemDetail.forStatus(status);
-    problem.setType(
-        URI.create(
-            "https://larder.org/problems/" + code.toLowerCase(Locale.ROOT).replace('_', '-')));
+    problem.setType(URI.create(typeOf(code)));
     problem.setTitle(title);
     problem.setProperty(CODE, code);
     return problem;
+  }
+
+  /** The Problem's type: the code in kebab case under the API's problem namespace. */
+  static String typeOf(String code) {
+    return "https://larder.org/problems/" + code.toLowerCase(Locale.ROOT).replace('_', '-');
   }
 
   /** The response answering the Problem under its status, with the given headers. */
