@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Cooking Assistance
-  version: 1.0.21
+  version: 1.0.22
   description: |
     Event-driven API of the Cooking Assistance bounded context. It provides help
     for cooks in planning and preparation of meals and dinners: cooks create help
@@ -788,8 +788,9 @@ components:
         ingredientName:
           type: string
           minLength: 1
+          pattern: '[\s\S]*[^\t\n\x0B\f\r \x85\u00A0\u1680\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF][\s\S]*'
           maxLength: 200
-          description: Name of the ingredient to be substituted — only for INGREDIENT_SUBSTITUTE
+          description: Name of the ingredient to be substituted; at least one non-blank character (INV-11, INV-40) — only for INGREDIENT_SUBSTITUTE
         substituteRequirements:
           type: string
           maxLength: 2000
@@ -1156,7 +1157,8 @@ components:
           type: string
           minLength: 1
           maxLength: 200
-          description: Name of the ingredient to use instead
+          description: Name of the ingredient to use instead; at least one non-blank character (INV-12, INV-40)
+          pattern: '[\s\S]*[^\t\n\x0B\f\r \x85\u00A0\u1680\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF][\s\S]*'
         value:
           type: number
           exclusiveMinimum: 0

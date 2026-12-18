@@ -1,0 +1,2 @@
+POST /help-requests/{helpRequestId}/helps added the pattern `[\s\S]*[^\t\n\x0B\f\r \x85\u00A0\u1680\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF][\s\S]*` to the request property `answer/oneOf[#/components/schemas/Substitutes]/substitute/items/substituteIngredients/items/name`
+POST /consumeGrandmaHelpProvided added the pattern `[\s\S]*[^\t\n\x0B\f\r \x85\u00A0\u1680\u2000-\u200D\u2028\u2029\u202F\u205F\u2060\u3000\uFEFF][\s\S]*` to the request property `answer/oneOf[#/components/schemas/Substitutes]/substitute/items/substituteIngredients/items/name`
