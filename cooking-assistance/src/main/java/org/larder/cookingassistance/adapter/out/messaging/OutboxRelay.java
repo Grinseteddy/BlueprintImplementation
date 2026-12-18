@@ -19,7 +19,9 @@ public class OutboxRelay {
   private static final Logger LOG = LoggerFactory.getLogger(OutboxRelay.class);
   private static final int MAX_ROUNDS = 100;
 
-  /** ADR0015: a row is pending until it is published or dead-lettered. */
+  /**
+   * ADR0015: a row is pending until it is published (also unrouted, backlog #8) or dead-lettered.
+   */
   static final String PENDING = "published_at is null and dead_lettered_at is null";
 
   private final JdbcClient jdbc;
@@ -72,7 +74,10 @@ public class OutboxRelay {
     return progressed;
   }
 
-  /** True if the row left the pending rows, i.e. it was published or dead-lettered. */
+  /**
+   * True if the row left the pending rows, i.e. it was published (also unrouted, backlog #8) or
+   * dead-lettered.
+   */
   private boolean deliver(OutboxRecord row, Set<UUID> heldBack) {
     // ADR0015: in order per help request; a pending row holds back its aggregate for the run
     if (heldBack.contains(row.aggregateId())) {
@@ -89,12 +94,32 @@ public class OutboxRelay {
       publisher.publish(message);
       markPublished(row);
       return true;
+    } catch (UnroutableMessage nobodySubscribes) {
+      // backlog #8: no queue is bound, nobody subscribes yet; nothing to deliver, nothing held back
+      markUnrouted(row, nobodySubscribes);
+      return true;
     } catch (RuntimeException notConfirmed) {
       // ADR0015: at least once; the row stays pending and goes out again, same message id
-      LOG.warn("outbox row {} not published", row.id(), notConfirmed);
-      retries.afterBrokerError(row, notConfirmed, now());
+      keepPending(row, notConfirmed);
       heldBack.add(row.aggregateId());
       return false;
+    }
+  }
+
+  /**
+   * Backlog #8 (O-14): one WARN per row, at its first failure, no stack trace; the reason is in
+   * last_error.
+   */
+  private void keepPending(OutboxRecord row, RuntimeException notConfirmed) {
+    int failures = retries.afterBrokerError(row, notConfirmed, now());
+    if (failures == 1) {
+      LOG.warn(
+          "outbox row {} ({}) not published: {}",
+          row.id(),
+          row.eventType(),
+          notConfirmed.getMessage());
+    } else {
+      LOG.debug("outbox row {} not published again ({} failures)", row.id(), failures);
     }
   }
 
@@ -131,6 +156,15 @@ public class OutboxRelay {
         .param("now", now())
         .query(OutboxRecord.class)
         .list();
+  }
+
+  private void markUnrouted(OutboxRecord row, UnroutableMessage reason) {
+    LOG.warn("outbox row {} ({}) unrouted: {}", row.id(), row.eventType(), reason.getMessage());
+    jdbc.sql("update outbox set published_at = :now, last_error = :error where id = :id")
+        .param("now", now())
+        .param("error", reason.getMessage())
+        .param("id", row.id())
+        .update();
   }
 
   private void markPublished(OutboxRecord row) {

@@ -38,7 +38,7 @@ class AmqpMessagePublisher implements MessagePublisher {
     }
     // the broker returns an unroutable mandatory message before it confirms it
     if (correlation.getReturned() != null) {
-      throw new AmqpException("no queue is bound for " + message.channel());
+      throw new UnroutableMessage(message.channel());
     }
   }
 

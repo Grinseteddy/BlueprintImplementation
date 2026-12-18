@@ -106,3 +106,26 @@ The message keeps its message id (derived from the row id), so consumers that al
 it. The replayed message arrives after the help request's later messages, which went out while it
 was dead-lettered; until it is published, it holds back that help request's rows that are still
 pending. A replay tool is on the planned list.
+
+### Unrouted rows (no queue bound)
+
+When no queue is bound to a send channel, the broker confirms the message and returns it. Nobody
+subscribes to that channel yet, so the relay counts the row as sent: `published_at` is set,
+`last_error` reads `no queue is bound for <channel>`, and the help request's later rows go out
+(backlog #8). One WARN line names the row id, the event type and the channel. A consumer that binds
+its queue later receives only later messages. To send an unrouted row again after binding the
+queue:
+
+```sql
+select id, aggregate_id, event_type, last_error, published_at
+  from cooking_assistance.outbox
+ where last_error like 'no queue is bound for %' and published_at is not null
+ order by id;
+
+update cooking_assistance.outbox
+   set published_at = null, last_error = null, attempts = 0, next_attempt_at = '-infinity'
+ where id = :id;
+```
+
+Broker errors (a refused message, a lost confirm) still keep a row pending with the backoff above;
+each row logs one WARN at its first failure, without a stack trace, and DEBUG after that.
