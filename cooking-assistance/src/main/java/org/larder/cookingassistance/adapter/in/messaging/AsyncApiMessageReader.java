@@ -39,6 +39,10 @@ final class AsyncApiMessageReader {
   private void validate(String schemaName, JsonNode node) {
     List<String> violations = contract.violations(schemaName, node);
     if (!violations.isEmpty()) {
+      // backlog #13: tolerant readers ignore enum values they do not know yet (AsyncAPI info)
+      if (contract.validExceptUnknownEnumValues(schemaName, node)) {
+        throw new UnknownEnumValue();
+      }
       throw new InvalidMessage(violations);
     }
   }
