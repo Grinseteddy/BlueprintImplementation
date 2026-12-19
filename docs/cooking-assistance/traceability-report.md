@@ -275,7 +275,7 @@ Planned list closed in step 15 (user 2026-12-12): every open item handed on to a
 | 10 | 400 from the generated DTO's bean validation has no detail | inc 4 step 9 | defect risk | step 9, test-first | done 2026-12-14 (test-first: ProblemDetailsAdviceTest T10a–T10c; detail "field: message", sorted, without the rejected value) |
 | 11 | AnswerMessageMapper writes `images []` (house rule: absent) | inc 4 step 10 | defect | step 10, test-first | done 2026-12-13 (test-first: OutboxEventMapperTest T11a/T11b; OptionalArrays in adapter.out.persistence) |
 | 12 | `readById` builds `new RecipeId(...)` unconditionally; mitigation recipe as Optional | inc 2–3 | defect risk | steps 6, 7, 11 | done 2026-12-14 (test-first: JdbcHelpRequestQueriesIT T12a, RecipeIdTest T12b; absent recipe stays null like chef — Optional not taken, user) |
-| 13 | Wire/spec types: budget as Double on the wire, read side renders 100000.00 as 100000.0 (O-18); networknt `multipleOf` defect; closed enums; AsyncAPI 3.1.0 vs Modelina | inc 1–4 | open question / tooling | step 4 | — |
+| 13 | Wire/spec types: budget as Double on the wire, read side renders 100000.00 as 100000.0 (O-18); networknt `multipleOf` defect; closed enums; AsyncAPI 3.1.0 vs Modelina | inc 1–4 | open question / tooling | step 4 | done 2026-12-19 (user 2026-12-18): the read side keeps the cents (O-18 was the probe client; HelpRequestQueryIT pins 60.50 and 100000.00), the event's double accepted; `multipleOf` stays out (SpecNumbersTest); Grandma's messages with an unknown enum value or answer kind are ignored (ACK, INFO), not dead-lettered — the spec's tolerant-reader promise (ADR0015 addition); AsyncAPI stays 3.0.0 (see Accepted) |
 | 14 | QS-15 major-version route with 6 months' deprecation; remove the INV-40 lines from `oasdiff-err-ignore.txt` with the next spec change; oasdiff R-1, R-2 | inc 2–4 | tooling | steps 4, 5, 12 | — |
 | 15 | Read-side cost: `listHelpRequests` ~5 queries per row; notes per request unbounded; per-Cook earlier-notes scan | inc 1–4 | defect risk QS-03/QS-11 | step 11 | — |
 | 16 | Poller limits: claim batch starvation; fake `findDueForTimeOut` order vs PostgreSQL | inc 0–1 | defect risk QS-09 | steps 7/8 | — |
@@ -297,7 +297,11 @@ than the traces (HelpRequested, HelpProvided without B1; HelpRequestTimedOut wit
 US-CA-01) — refactor agent of a later step.
 
 Accepted, not open: SEC-17 (ADR0012, owner Annegret Junker); `#` bind on `grandma-avatar` (ADR0012);
-published amount as a double (user).
+published amount as a double (user); the published budget as a double too (user 2026-12-18, #13: the
+event says 60.5 for 60.50; the REST read side keeps the cents); no `multipleOf` in either spec while
+networknt json-schema-validator 1.5.9 turns 1e400 into Infinity there (user 2026-12-18, #13: the
+scale stays the domain's 422, SpecNumbersTest guards it); AsyncAPI 3.0.0, not 3.1.0, while Modelina
+5.10.1 lists 3.0.0 as its newest version (user 2026-12-18, #13; one Spectral info line).
 
 Resolved since planned: original scope → inc 0–4; V2 child rows; optional recipe in HelpRequestCreated;
 GET scope rule; `LARDER_JWKS_URI`; consumer dead letter; rejection category NOT_REQUESTER; relay

@@ -49,6 +49,9 @@ public class GrandmaHelpProvidedConsumer {
       // Q-A2: an answer after a cancel, an acceptance, a time-out or its deadline is ignored,
       // never dead-lettered
       return ignored(headers.get("messageId"), late.getMessage());
+    } catch (UnknownEnumValue newerSender) {
+      // backlog #13: consumers are tolerant readers of enum values (AsyncAPI info)
+      return ignored(headers.get("messageId"), newerSender.getMessage());
     } catch (SubstituteRejectedBefore repeated) {
       // INV-15 (step 3 r14): a repeat of a rejected substitute is ignored, not a broken message
       return ignored(headers.get("messageId"), repeated.getClass().getSimpleName());
