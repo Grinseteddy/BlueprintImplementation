@@ -13,6 +13,9 @@ The design documents are in [`docs/cooking-assistance/`](docs/cooking-assistance
 
 Prerequisites: JDK 21 and Docker (Testcontainers starts PostgreSQL 16 and RabbitMQ 3.13). The
 build installs its own pinned Node.js for the generators and Spectral.
+The slow suite needs a quiet Docker host: when AcceptanceIT fails with PostgreSQL read time-outs,
+look for crash-looping containers of other projects (`docker ps`, restart counts) before suspecting
+the tests (ADR0017).
 
 | Command | What it runs |
 |---|---|
