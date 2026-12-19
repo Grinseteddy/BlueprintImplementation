@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
@@ -34,6 +35,7 @@ import org.larder.cookingassistance.domain.helprequest.HelpRequestId;
 import org.larder.cookingassistance.domain.helprequest.HelpRequestRepository;
 import org.larder.cookingassistance.domain.helprequest.HowToStepId;
 import org.larder.cookingassistance.domain.helprequest.IngredientId;
+import org.larder.cookingassistance.domain.helprequest.Occasion;
 import org.larder.cookingassistance.domain.helprequest.RecipeId;
 import org.larder.cookingassistance.fixtures.HelpRequests;
 import org.larder.cookingassistance.fixtures.StoryClock;
@@ -1322,6 +1324,26 @@ class HelpRequestQueryIT {
     JsonNode asked = request.get("askedProviders").get(0);
     assertThat(asked.get("providerType").asText()).isEqualTo("CHEF");
     assertThat(asked.get("provider").asText()).isEqualTo(HelpRequests.MARCO.value().toString());
+  }
+
+  @DisplayName(
+      "a meal-plan request with the budget 60.50 or 100000.00 -> getHelpRequestById writes the budget as stored, with its cents (the read side is not a double) -- B1-S01 US-CA-01a INV-27 O-18 (backlog #13) op getHelpRequestById")
+  @ParameterizedTest
+  @ValueSource(strings = {"60.50", "100000.00"})
+  void theBudgetIsReadWithItsCents(String budget) throws Exception {
+    Occasion withBudget =
+        new Occasion(
+            HelpRequests.MOTHER_IN_LAW_VISITING.name(),
+            HelpRequests.MOTHER_IN_LAW_VISITING.dateTime(),
+            HelpRequests.MOTHER_IN_LAW_VISITING.guests(),
+            HelpRequests.MOTHER_IN_LAW_VISITING.dietaryNeeds(),
+            new BigDecimal(budget),
+            null);
+    helpRequests.save(HelpRequests.lenaAsksMarcoForAMenu(withBudget, Optional.empty()));
+
+    String body = read(HelpRequests.HELP_REQUEST_ID.value().toString(), LENA_READING, 200);
+
+    assertThat(body).contains("\"budget\":" + budget);
   }
 
   @DisplayName(

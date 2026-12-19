@@ -480,6 +480,36 @@ class GrandmaHelpProvidedConsumerTest {
   }
 
   @DisplayName(
+      "Grandma proposes 2 SMIDGEN of yogurt (a unit the spec does not know yet) -> ACK without effect, one INFO line 'ignored' with the message id; not dead-lettered: consumers are tolerant readers of enum values -- B2-S02 US-CA-02 AsyncAPI info (backlog #13) op consumeGrandmaHelpProvided")
+  @Test
+  @ExtendWith(OutputCaptureExtension.class)
+  void anUnknownUnitFromGrandmaIsIgnored(CapturedOutput output) {
+    lenasIngredientRequestToGrandmaIsStored();
+
+    Outcome outcome = consumer.handle(HEADERS, bytes(grandmaProposes("yogurt", "2", "SMIDGEN")));
+
+    assertThat(outcome).isEqualTo(Outcome.ACK);
+    assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().helps()).isEmpty();
+    assertThat(output).contains(M1.toString()).contains("ignored");
+  }
+
+  @DisplayName(
+      "Grandma answers with the answerType WINE_PAIRING (a kind the spec does not know yet) -> ACK without effect, one INFO line 'ignored' with the message id; not dead-lettered -- B3-S02 US-CA-03 AsyncAPI info (backlog #13) op consumeGrandmaHelpProvided")
+  @Test
+  @ExtendWith(OutputCaptureExtension.class)
+  void anUnknownAnswerTypeFromGrandmaIsIgnored(CapturedOutput output) {
+    String unknownKind =
+        GRANDMAS_ANSWER.replace(
+            "\"answerType\": \"PREPARATION_STEP_EXPLANATION\"", "\"answerType\": \"WINE_PAIRING\"");
+
+    Outcome outcome = consumer.handle(HEADERS, bytes(unknownKind));
+
+    assertThat(outcome).isEqualTo(Outcome.ACK);
+    assertThat(helpRequests.findById(HelpRequests.HELP_REQUEST_ID).orElseThrow().helps()).isEmpty();
+    assertThat(output).contains(M1.toString()).contains("ignored");
+  }
+
+  @DisplayName(
       "a name of only spaces from Grandma -> DEAD_LETTER by the contract (InvalidMessage, the spec's non-blank pattern), nothing changed -- B2-S02 US-CA-02 INV-12 (step 3 r13; backlog #9, step 4 r39) op consumeGrandmaHelpProvided")
   @Test
   @ExtendWith(OutputCaptureExtension.class)
