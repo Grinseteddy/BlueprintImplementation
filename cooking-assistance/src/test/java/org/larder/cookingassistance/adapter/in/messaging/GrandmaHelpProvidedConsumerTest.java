@@ -12,6 +12,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -413,6 +414,30 @@ class GrandmaHelpProvidedConsumerTest {
                 assertThat(line.getMDCPropertyMap())
                     .containsEntry(
                         "helpRequestId", HelpRequests.HELP_REQUEST_ID.value().toString()));
+  }
+
+  @DisplayName(
+      "T17 repository throws an unexpected error -> RETRY; the WARN line 'retrying' names the type with its frames, not the message -- B3-S02 US-CA-03 ADR0019 ADR0020 QS-12 backlog #17 op consumeGrandmaHelpProvided")
+  @Test
+  void aRetriedAnswerIsLoggedWithoutTheErrorsMessage() {
+    RuntimeException unexpected = new RuntimeException("connection refused for user larder");
+    helpRequests.interleave(
+        () -> {
+          throw unexpected;
+        });
+    List<Outcome> outcomes = new ArrayList<>();
+
+    List<ILoggingEvent> lines =
+        consumerLogLines(() -> outcomes.add(consumer.handle(HEADERS, bytes(GRANDMAS_ANSWER))));
+
+    assertThat(outcomes).containsExactly(Outcome.RETRY);
+    ILoggingEvent line =
+        lines.stream().filter(l -> l.getFormattedMessage().contains("retrying")).findFirst().get();
+    assertThat(line.getFormattedMessage() + " " + line.getThrowableProxy().getMessage())
+        .doesNotContain("larder");
+    assertThat(line.getThrowableProxy().getMessage()).isEqualTo(RuntimeException.class.getName());
+    assertThat(line.getThrowableProxy().getStackTraceElementProxyArray()[0].getStackTraceElement())
+        .isEqualTo(unexpected.getStackTrace()[0]);
   }
 
   @DisplayName(

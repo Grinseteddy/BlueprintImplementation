@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.classic.spi.IThrowableProxy;
 import ch.qos.logback.core.read.ListAppender;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -227,6 +228,66 @@ class ProblemDetailsAdviceTest {
     } catch (ReflectiveOperationException e) {
       throw new IllegalStateException(e);
     }
+  }
+
+  @DisplayName(
+      "T17 unexpected error whose message and cause repeat what Lena wrote -> 500 INTERNAL_ERROR; the ERROR line names both types with their frames, no message text -- B3-S01 US-CA-03 ADR0019 ADR0020 QS-12 backlog #17")
+  @Test
+  void anUnexpectedErrorIsLoggedWithoutItsMessages() {
+    RuntimeException unexpected =
+        new RuntimeException(
+            "title Lena's tiramisu, lena@example.org",
+            new IllegalStateException("Key (title)=(Lena's tiramisu)"));
+    List<ResponseEntity<Object>> responses = new ArrayList<>();
+
+    List<ILoggingEvent> lines =
+        adviceLogLines(
+            () -> responses.add(new ProblemDetailsAdvice().handleUnexpected(unexpected)));
+
+    assertThat(responses.get(0).getStatusCode().value()).isEqualTo(500);
+    ILoggingEvent line = lines.stream().filter(l -> l.getLevel() == Level.ERROR).findFirst().get();
+    assertThat(line.getFormattedMessage() + textOf(line.getThrowableProxy()))
+        .doesNotContain("Lena")
+        .doesNotContain("lena@example.org");
+    IThrowableProxy logged = line.getThrowableProxy();
+    assertThat(logged.getMessage()).isEqualTo(RuntimeException.class.getName());
+    assertThat(logged.getCause().getMessage()).isEqualTo(IllegalStateException.class.getName());
+    assertThat(logged.getStackTraceElementProxyArray()[0].getStackTraceElement())
+        .isEqualTo(unexpected.getStackTrace()[0]);
+  }
+
+  @DisplayName(
+      "T17c unexpected error whose cause chain loops back to itself -> 500 INTERNAL_ERROR; the ERROR line names each type once -- B3-S01 US-CA-03 ADR0020 backlog #17")
+  @Test
+  void aCyclicCauseChainIsLoggedOnce() {
+    RuntimeException unexpected = new RuntimeException("first");
+    IllegalStateException cause = new IllegalStateException("second", unexpected);
+    unexpected.initCause(cause);
+    List<ResponseEntity<Object>> responses = new ArrayList<>();
+
+    List<ILoggingEvent> lines =
+        adviceLogLines(
+            () -> responses.add(new ProblemDetailsAdvice().handleUnexpected(unexpected)));
+
+    assertThat(responses.get(0).getStatusCode().value()).isEqualTo(500);
+    IThrowableProxy logged =
+        lines.stream()
+            .filter(l -> l.getLevel() == Level.ERROR)
+            .findFirst()
+            .get()
+            .getThrowableProxy();
+    assertThat(logged.getMessage()).isEqualTo(RuntimeException.class.getName());
+    assertThat(logged.getCause().getMessage()).isEqualTo(IllegalStateException.class.getName());
+    assertThat(logged.getCause().getCause()).isNull();
+  }
+
+  /** Every message along a logged exception's cause chain. */
+  private static String textOf(IThrowableProxy logged) {
+    StringBuilder text = new StringBuilder();
+    for (IThrowableProxy at = logged; at != null; at = at.getCause()) {
+      text.append(' ').append(at.getMessage());
+    }
+    return text.toString();
   }
 
   /** The advice's log lines while {@code handling} runs. */
