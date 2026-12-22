@@ -4,13 +4,16 @@ import java.net.URI;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.IntFunction;
+import java.util.stream.Collectors;
 import org.larder.cookingassistance.application.Actor;
 import org.larder.cookingassistance.application.HelpFilter;
 import org.larder.cookingassistance.application.HelpRequestFilter;
@@ -34,6 +37,7 @@ import org.larder.cookingassistance.domain.helprequest.Note;
 import org.larder.cookingassistance.domain.helprequest.Occasion;
 import org.larder.cookingassistance.domain.helprequest.RecipeId;
 import org.larder.cookingassistance.domain.helprequest.Text;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -90,13 +94,12 @@ class JdbcHelpRequestQueries implements HelpRequestQueries {
   /**
    * The notes of the requester's earlier requests (UUIDv7: a smaller id was created earlier) about
    * the same step, an ingredient of the same name or a catastrophe of the same recipe as the
-   * request read.
+   * request read ({@code read}, from the enclosing query).
    */
   private static final String NOTES_OF_EARLIER_REQUESTS_ABOUT_THE_SAME_STEP_INGREDIENT_OR_RECIPE =
       "select n.help_request_id, n.position, n.kind, n.text, n.written_at, n.help_id"
           + " from help_request_note n"
           + " join help_request earlier on earlier.id = n.help_request_id"
-          + " join help_request read on read.id = :id"
           + " where earlier.id < read.id"
           + " and earlier.requester = read.requester"
           + " and (("
@@ -173,9 +176,7 @@ class JdbcHelpRequestQueries implements HelpRequestQueries {
         transaction -> {
           Page<HelpRequestId> ids =
               keysetPage(limit, count -> idsAfter(filter, after, reader, count));
-          return new Page<>(
-              ids.items().stream().map(id -> readById(id, reader).orElseThrow()).toList(),
-              ids.hasMore());
+          return new Page<>(readByIds(ids.items(), reader), ids.hasMore());
         });
   }
 
@@ -302,42 +303,79 @@ class JdbcHelpRequestQueries implements HelpRequestQueries {
   }
 
   private Optional<HelpRequestView> readById(HelpRequestId id, Actor reader) {
-    List<AskedProvider> asked = askedProviders(id);
-    List<Note> notes = notes(id);
-    List<PreviousNote> previousNotes = previousNotes(id, reader);
-    Optional<HelpId> acceptedHelp = acceptedHelp(id);
-    return jdbc.sql(
-            "select requester, title, type, description, recipe, how_to_step, ingredient,"
-                + " ingredient_name, substitute_requirements, pictures, chef, review_of, occasion_name,"
-                + " occasion_at, occasion_utc_offset, occasion_guests, occasion_dietary_needs,"
-                + " occasion_budget, occasion_tastes, status"
-                + " from help_request where id = :id")
-        .param("id", id.value())
+    return readByIds(List.of(id), reader).stream().findFirst();
+  }
+
+  /**
+   * Backlog #15 (QS-03, QS-11): the requests and each kind of child row are read with one statement
+   * per kind, however many requests a page holds; the views keep the order of {@code ids}.
+   */
+  private List<HelpRequestView> readByIds(List<HelpRequestId> ids, Actor reader) {
+    if (ids.isEmpty()) {
+      return List.of();
+    }
+    List<UUID> keys = ids.stream().map(HelpRequestId::value).toList();
+    Map<HelpRequestId, List<AskedProvider>> asked = askedProviders(keys);
+    Map<HelpRequestId, List<Note>> notes = notes(keys);
+    Map<HelpRequestId, List<PreviousNote>> previousNotes = previousNotes(keys, reader);
+    Map<HelpRequestId, List<HelpId>> acceptedHelp = acceptedHelps(keys);
+    Map<HelpRequestId, HelpRequestView> views =
+        jdbc
+            .sql(
+                "select id, requester, title, type, description, recipe, how_to_step, ingredient,"
+                    + " ingredient_name, substitute_requirements, pictures, chef, review_of, occasion_name,"
+                    + " occasion_at, occasion_utc_offset, occasion_guests, occasion_dietary_needs,"
+                    + " occasion_budget, occasion_tastes, status"
+                    + " from help_request where id in (:ids)")
+            .param("ids", keys)
+            .query(
+                (rs, n) -> {
+                  HelpRequestId id = new HelpRequestId(rs.getObject("id", UUID.class));
+                  return new HelpRequestView(
+                      id,
+                      new CookId(rs.getObject("requester", UUID.class)),
+                      rs.getString("title"),
+                      HelpType.valueOf(rs.getString("type")),
+                      rs.getString("description"),
+                      // a catastrophe or a meal plan may name no recipe
+                      reference(rs, "recipe", RecipeId::new),
+                      // a request about an ingredient has no step and one about a step no
+                      // ingredient
+                      reference(rs, "how_to_step", HowToStepId::new),
+                      reference(rs, "ingredient", IngredientId::new),
+                      rs.getString("ingredient_name"),
+                      rs.getString("substitute_requirements"),
+                      pictures(rs),
+                      reference(rs, "chef", CookId::new),
+                      occasion(rs),
+                      Optional.ofNullable(rs.getString("review_of")).map(URI::create),
+                      asked.getOrDefault(id, List.of()),
+                      HelpRequestStatus.valueOf(rs.getString("status")),
+                      notes.getOrDefault(id, List.of()),
+                      previousNotes.getOrDefault(id, List.of()),
+                      acceptedHelp.getOrDefault(id, List.of()).stream().findFirst());
+                })
+            .list()
+            .stream()
+            .collect(Collectors.toMap(HelpRequestView::id, Function.identity()));
+    return ids.stream().filter(views::containsKey).map(views::get).toList();
+  }
+
+  /** The rows of {@code sql} for the requests {@code keys}, by request, in the rows' order. */
+  private <T> Map<HelpRequestId, List<T>> byRequest(
+      String sql, List<UUID> keys, Map<String, Object> parameters, RowMapper<T> row) {
+    Map<HelpRequestId, List<T>> rows = new LinkedHashMap<>();
+    jdbc.sql(sql)
+        .param("ids", keys)
+        .params(parameters)
         .query(
-            (rs, n) ->
-                new HelpRequestView(
-                    id,
-                    new CookId(rs.getObject("requester", UUID.class)),
-                    rs.getString("title"),
-                    HelpType.valueOf(rs.getString("type")),
-                    rs.getString("description"),
-                    // a catastrophe or a meal plan may name no recipe
-                    reference(rs, "recipe", RecipeId::new),
-                    // a request about an ingredient has no step and one about a step no ingredient
-                    reference(rs, "how_to_step", HowToStepId::new),
-                    reference(rs, "ingredient", IngredientId::new),
-                    rs.getString("ingredient_name"),
-                    rs.getString("substitute_requirements"),
-                    pictures(rs),
-                    reference(rs, "chef", CookId::new),
-                    occasion(rs),
-                    Optional.ofNullable(rs.getString("review_of")).map(URI::create),
-                    asked,
-                    HelpRequestStatus.valueOf(rs.getString("status")),
-                    notes,
-                    previousNotes,
-                    acceptedHelp))
-        .optional();
+            rs -> {
+              rows.computeIfAbsent(
+                      new HelpRequestId(rs.getObject("help_request_id", UUID.class)),
+                      request -> new ArrayList<>())
+                  .add(row.mapRow(rs, 0));
+            });
+    return rows;
   }
 
   // an absent reference column reads as no reference (null), never as an empty id
@@ -368,59 +406,61 @@ class JdbcHelpRequestQueries implements HelpRequestQueries {
         .toOccasion();
   }
 
-  private List<AskedProvider> askedProviders(HelpRequestId id) {
-    return jdbc.sql(
-            "select provider_type, provider, deadline, state from asked_provider"
-                + " where help_request_id = :id order by position")
-        .param("id", id.value())
-        .query(
-            (rs, n) ->
-                HelpRequestMapper.toDomain(
-                    new AskedProviderRow(
-                        rs.getString("provider_type"),
-                        rs.getObject("provider", UUID.class),
-                        rs.getObject("deadline", OffsetDateTime.class).toInstant(),
-                        rs.getString("state"))))
-        .list();
+  private Map<HelpRequestId, List<AskedProvider>> askedProviders(List<UUID> keys) {
+    return byRequest(
+        "select help_request_id, provider_type, provider, deadline, state from asked_provider"
+            + " where help_request_id in (:ids) order by help_request_id, position",
+        keys,
+        Map.of(),
+        (rs, n) ->
+            HelpRequestMapper.toDomain(
+                new AskedProviderRow(
+                    rs.getString("provider_type"),
+                    rs.getObject("provider", UUID.class),
+                    rs.getObject("deadline", OffsetDateTime.class).toInstant(),
+                    rs.getString("state"))));
   }
 
-  private List<Note> notes(HelpRequestId id) {
-    return jdbc.sql(
-            "select kind, text, written_at, help_id from help_request_note"
-                + " where help_request_id = :id order by position")
-        .param("id", id.value())
-        .query((rs, n) -> note(rs))
-        .list();
+  private Map<HelpRequestId, List<Note>> notes(List<UUID> keys) {
+    return byRequest(
+        "select help_request_id, kind, text, written_at, help_id from help_request_note"
+            + " where help_request_id in (:ids) order by help_request_id, position",
+        keys,
+        Map.of(),
+        (rs, n) -> note(rs));
   }
 
-  private Optional<HelpId> acceptedHelp(HelpRequestId id) {
-    return jdbc.sql("select id from help where help_request_id = :id and accepted")
-        .param("id", id.value())
-        .query((rs, n) -> new HelpId(rs.getObject("id", UUID.class)))
-        .optional();
+  private Map<HelpRequestId, List<HelpId>> acceptedHelps(List<UUID> keys) {
+    return byRequest(
+        "select help_request_id, id from help where help_request_id in (:ids) and accepted",
+        keys,
+        Map.of(),
+        (rs, n) -> new HelpId(rs.getObject("id", UUID.class)));
   }
 
   /**
    * SEC-14: of the notes of earlier requests only the most recent are shown, oldest first; SEC-18:
    * only from earlier requests the reader may read.
    */
-  private List<PreviousNote> previousNotes(HelpRequestId id, Actor reader) {
-    return jdbc.sql(
-            "select * from ("
-                + NOTES_OF_EARLIER_REQUESTS_ABOUT_THE_SAME_STEP_INGREDIENT_OR_RECIPE
-                + " and earlier.id in "
-                + READABLE_REQUESTS
-                + " order by n.help_request_id desc, n.position desc"
-                + " limit :shown"
-                + ") recent order by help_request_id, position")
-        .param("id", id.value())
-        .param("shown", PREVIOUS_NOTES_SHOWN)
-        .params(readerParameters(reader))
-        .query(
-            (rs, n) ->
-                new PreviousNote(
-                    note(rs), new HelpRequestId(rs.getObject("help_request_id", UUID.class))))
-        .list();
+  private Map<HelpRequestId, List<PreviousNote>> previousNotes(List<UUID> keys, Actor reader) {
+    Map<String, Object> parameters = new LinkedHashMap<>(readerParameters(reader));
+    parameters.put("shown", PREVIOUS_NOTES_SHOWN);
+    // SEC-14 per request: the most recent notes of each request read, in one statement
+    return byRequest(
+        "select read.id as help_request_id, recent.help_request_id as earlier_id,"
+            + " recent.kind, recent.text, recent.written_at, recent.help_id"
+            + " from help_request read cross join lateral ("
+            + NOTES_OF_EARLIER_REQUESTS_ABOUT_THE_SAME_STEP_INGREDIENT_OR_RECIPE
+            + " and earlier.id in "
+            + READABLE_REQUESTS
+            + " order by n.help_request_id desc, n.position desc"
+            + " limit :shown) recent"
+            + " where read.id in (:ids)"
+            + " order by read.id, recent.help_request_id, recent.position",
+        keys,
+        parameters,
+        (rs, n) ->
+            new PreviousNote(note(rs), new HelpRequestId(rs.getObject("earlier_id", UUID.class))));
   }
 
   private static Note note(ResultSet rs) throws SQLException {
