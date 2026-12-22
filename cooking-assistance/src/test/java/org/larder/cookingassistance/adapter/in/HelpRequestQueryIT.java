@@ -601,6 +601,73 @@ class HelpRequestQueryIT {
   }
 
   @DisplayName(
+      "T15a a page of Lena's requests with their own asked providers, notes, earlier notes and an accepted help -> each item equals its getHelpRequestById body -- B3-S03 US-CA-03 ADR0016 QS-03 backlog #15 op listHelpRequests")
+  @Test
+  void eachListItemCarriesItsOwnChildren() throws Exception {
+    HelpRequest earlier = lenaAsksAboutStep4InNovember();
+    earlier.cancel(Optional.of("an ice cube saved it"), HelpRequests.FRIDAY_18_10);
+    helpRequests.save(earlier);
+    helpRequests.save(lenaAsksAboutStep4AgainNextMonth());
+    HelpRequest accepted = HelpRequests.lenaAsksAboutStep4(HelpProviderType.GRANDMA_AVATAR);
+    HelpRequests.grandmaExplainsStep4(accepted);
+    accepted.accept(HelpRequests.HELP_ID, HelpRequests.FRIDAY_18_10);
+    helpRequests.save(accepted);
+
+    JsonNode items =
+        new ObjectMapper().readTree(list("?limit=100", LENA_READING, 200)).get("items");
+
+    assertThat(items).hasSize(3);
+    assertThat(items.findValues("notes")).isNotEmpty();
+    assertThat(items.findValues("previousNotes")).isNotEmpty();
+    assertThat(items.findValues("acceptedHelpLink")).isNotEmpty();
+    for (JsonNode item : items) {
+      assertThat(item)
+          .isEqualTo(
+              new ObjectMapper()
+                  .readTree(read(item.get("helpRequestId").asText(), LENA_READING, 200)));
+    }
+  }
+
+  @DisplayName(
+      "T15b two open requests of Lena's on different steps, each with 12 earlier cancelled requests on its step -> each list item has its own 10 most recent earlier notes, as getHelpRequestById shows them -- B3-S03 US-CA-03 INV-07 SEC-14 QS-03 backlog #15 op listHelpRequests")
+  @Test
+  void eachListItemHasItsOwnMostRecentEarlierNotes() throws Exception {
+    for (int n = 1; n <= 12; n++) {
+      helpRequests.save(
+          cancelledEarlier(
+              earlierId(n), HelpRequests.LENA, HelpRequests.HOLLANDAISE, HelpRequests.STEP_4));
+      helpRequests.save(
+          cancelledEarlier(
+              "019a6f00-0000-7000-8000-1%011d".formatted(n), HelpRequests.LENA, BEARNAISE, STEP_6));
+    }
+    helpRequests.save(lenaAsksAboutStep4AgainNextMonth());
+    helpRequests.save(
+        HelpRequest.requestHelpWithPreparationStep(
+            new HelpRequestId(UUID.fromString("01a241ff-9a80-7000-8000-000000000005")),
+            HelpRequests.LENA,
+            "Bearnaise again",
+            "Step 6 still curdles",
+            BEARNAISE,
+            STEP_6,
+            Set.of(HelpProviderType.COMMUNITY),
+            Clock.fixed(Instant.parse("2026-12-04T17:00:00Z"), ZoneOffset.UTC)));
+
+    JsonNode items =
+        new ObjectMapper().readTree(list("?status=OPEN&limit=100", LENA_READING, 200)).get("items");
+
+    assertThat(items.findValuesAsText("helpRequestId"))
+        .containsExactly(
+            NEXT_MONTH_REQUEST_ID.value().toString(), "01a241ff-9a80-7000-8000-000000000005");
+    for (JsonNode item : items) {
+      assertThat(item.get("previousNotes")).hasSize(10);
+      assertThat(item)
+          .isEqualTo(
+              new ObjectMapper()
+                  .readTree(read(item.get("helpRequestId").asText(), LENA_READING, 200)));
+    }
+  }
+
+  @DisplayName(
       "L2 requester=Lena -> only Lena's; status=OPEN -> only OPEN; type=PREPARATION_STEP_EXPLANATION -> all; requester=Lena and status=CANCELLED -> only Lena's cancelled -- B3-S03 US-CA-03 op listHelpRequests")
   @Test
   void filtersNarrowTheList() throws Exception {
