@@ -2,6 +2,7 @@ package org.larder.cookingassistance.adapter.in.rest;
 
 import jakarta.validation.ConstraintViolationException;
 import java.util.stream.Collectors;
+import org.larder.cookingassistance.adapter.in.MessageWithheld;
 import org.larder.cookingassistance.application.HelpNotFound;
 import org.larder.cookingassistance.application.HelpRequestNotFound;
 import org.larder.cookingassistance.application.HelpRequestNotReadable;
@@ -232,7 +233,7 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
   /** Anything unmapped: 500 without internal detail; the cause is logged, never returned. */
   @ExceptionHandler(Exception.class)
   ResponseEntity<Object> handleUnexpected(Exception unexpected) {
-    LOG.error("unexpected error", unexpected);
+    LOG.error("unexpected error", MessageWithheld.of(unexpected));
     return NamedProblem.INTERNAL_ERROR.response();
   }
 

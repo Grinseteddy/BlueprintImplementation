@@ -3,6 +3,7 @@ package org.larder.cookingassistance.adapter.in.messaging;
 import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import org.larder.cookingassistance.adapter.in.MessageWithheld;
 import org.larder.cookingassistance.adapter.messaging.generated.GrandmaHelpProvidedPayload;
 import org.larder.cookingassistance.application.HelpRequestNotFound;
 import org.larder.cookingassistance.application.ProvideGrandmaAvatarHelp;
@@ -68,7 +69,7 @@ public class GrandmaHelpProvidedConsumer {
       return Outcome.DEAD_LETTER;
     } catch (RuntimeException mayPass) {
       // ADR0015: delivered again, dead-lettered after 5 deliveries
-      LOG.warn("Grandma Avatar answer not processed, retrying", mayPass);
+      LOG.warn("Grandma Avatar answer not processed, retrying", MessageWithheld.of(mayPass));
       return Outcome.RETRY;
     } finally {
       MDC.remove(HELP_REQUEST_ID);

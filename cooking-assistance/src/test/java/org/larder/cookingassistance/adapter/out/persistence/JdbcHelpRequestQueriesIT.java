@@ -11,6 +11,7 @@ import java.sql.PreparedStatement;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.sql.DataSource;
@@ -18,11 +19,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.larder.cookingassistance.application.Actor;
+import org.larder.cookingassistance.application.HelpRequestFilter;
 import org.larder.cookingassistance.application.HelpRequestView;
+import org.larder.cookingassistance.application.Page;
 import org.larder.cookingassistance.application.Role;
 import org.larder.cookingassistance.domain.helprequest.AskedProvider;
 import org.larder.cookingassistance.domain.helprequest.HelpProviderType;
 import org.larder.cookingassistance.domain.helprequest.HelpRequest;
+import org.larder.cookingassistance.domain.helprequest.HelpRequestId;
 import org.larder.cookingassistance.domain.helprequest.HelpRequestRepository;
 import org.larder.cookingassistance.domain.helprequest.HelpRequestStatus;
 import org.larder.cookingassistance.domain.helprequest.ProviderState;
@@ -113,9 +117,46 @@ class JdbcHelpRequestQueriesIT {
         });
   }
 
+  @DisplayName(
+      "T15c a page of 20 of Lena's requests -> read with at most 6 statements, however many rows the page holds -- B3-S03 US-CA-03 ADR0016 QS-03 QS-11 backlog #15 op listHelpRequests")
+  @Test
+  void aPageIsReadWithAFixedNumberOfStatements() {
+    for (int n = 1; n <= 20; n++) {
+      helpRequests.save(
+          HelpRequest.requestHelpWithPreparationStep(
+              new HelpRequestId(UUID.fromString("01a1b1cd-8a80-7000-8000-%012d".formatted(n))),
+              HelpRequests.LENA,
+              "How do I keep the sauce from splitting?",
+              "Step 4 of my Hollandaise keeps splitting",
+              HelpRequests.HOLLANDAISE,
+              HelpRequests.STEP_4,
+              Set.of(HelpProviderType.COMMUNITY),
+              HelpRequests.FRIDAY_18_00));
+    }
+    AtomicInteger statements = new AtomicInteger();
+    DataSource counted = afterStatement(Integer.MAX_VALUE, () -> {}, statements);
+    JdbcHelpRequestQueries queries =
+        new JdbcHelpRequestQueries(
+            JdbcClient.create(counted), new DataSourceTransactionManager(counted));
+
+    Page<HelpRequestView> page =
+        queries.list(
+            new HelpRequestFilter(Optional.empty(), Optional.empty(), Optional.empty()),
+            20,
+            Optional.empty(),
+            LENA_READING);
+
+    assertThat(page.items()).hasSize(20);
+    assertThat(statements.get()).isLessThanOrEqualTo(6);
+  }
+
   /** The data source, running another writer once, right after the n-th statement executed. */
   private DataSource afterStatement(int n, Runnable anotherWriter) {
-    AtomicInteger executed = new AtomicInteger();
+    return afterStatement(n, anotherWriter, new AtomicInteger());
+  }
+
+  /** As above, counting the executed statements into {@code executed}. */
+  private DataSource afterStatement(int n, Runnable anotherWriter, AtomicInteger executed) {
     return proxy(
         DataSource.class,
         (source, method, args) -> {
