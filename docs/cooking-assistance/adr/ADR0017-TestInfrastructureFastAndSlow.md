@@ -31,3 +31,13 @@ AP0005 (honors)
 
 ## Quality scenarios
 QS-01, QS-04, QS-05
+
+## Addition (later-run backlog #22, 2026-12-19, decided by the user)
+"Reused per run" means one PostgreSQL container (and, in larder-app, one RabbitMQ container) per
+Spring test context, reused by every test class with the same context configuration and kept until
+the module's run ends; a run holds about 12 containers at its peak. That is no cause of slow or
+flaky runs: measured on `main` 7e2b2e7, `verify` took 935 s with 6 failures and 8 errors in
+AcceptanceIT (PostgreSQL read time-outs in every pool at once) while three containers of another
+project crash-looped on the same Docker host (about 650 % CPU), and 411 s, all green, with them
+stopped; the container count was 12 in both runs. The slow suite needs a quiet Docker host; the
+test context cache stays as it is.
