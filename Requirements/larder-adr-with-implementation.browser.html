@@ -1,0 +1,1404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ADR & Principles browser</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#1b1f24; --muted:#6b7280; --rule:#e5e7eb; --bg:#ffffff; --side:#f7f8fa;
+          --ok:#1a7f4b; --okbg:#e6f4ec; --bad:#b42318; --badbg:#fdecea; --warn:#9a6700; --warnbg:#fff4d6;
+          --cite:#1f5fbf; --citebg:#e8effb; --dead:#6b7280; --deadbg:#f1f2f4; --defect:#7a2e9e; --defectbg:#f3e8fa; }
+  * { box-sizing:border-box }
+  body { margin:0; font:14px/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color:var(--ink); background:var(--bg); display:grid; grid-template-columns:280px 1fr; min-height:100vh }
+  aside { background:var(--side); border-right:1px solid var(--rule); padding:16px; overflow:auto; position:sticky; top:0; height:100vh }
+  main { padding:24px 32px; max-width:1100px }
+  h1 { font-size:16px; margin:0 0 12px } h2 { font-size:15px; margin:22px 0 8px } h3 { font-size:13px; color:var(--muted); font-weight:600; margin:18px 0 6px; text-transform:uppercase; letter-spacing:.04em }
+  .side-sec { margin-top:14px } .side-sec h3 { margin:0 0 4px }
+  .nav a { display:block; padding:4px 8px; border-radius:6px; color:var(--ink); text-decoration:none; font-size:13px; cursor:pointer }
+  .nav a:hover { background:#e9ecf0 } .nav a.active { background:#dfe6ef; font-weight:600 }
+  .nav .sub { color:var(--muted); font-size:11.5px; margin-left:2px }
+  .pill { display:inline-block; padding:1px 8px; border-radius:999px; font-size:12px; border:1px solid var(--rule); background:#fff; margin:2px 4px 2px 0; cursor:pointer; white-space:nowrap }
+  .pill:hover { border-color:#9aa3ad }
+  .pill.ok { background:var(--okbg); border-color:#bfe3cf; color:var(--ok) }
+  .pill.bad { background:var(--badbg); border-color:#f3c2bd; color:var(--bad) }
+  .pill.warn { background:var(--warnbg); border-color:#f0dfa8; color:var(--warn) }
+  .pill.cite { background:var(--citebg); border-color:#c4d4f2; color:var(--cite) }
+  .pill.dead { background:var(--deadbg); color:var(--dead) }
+  .pill.defect { background:var(--defectbg); border-color:#dcc4ea; color:var(--defect) }
+  .tag { font-size:11px; color:var(--muted); margin-right:6px }
+  .card { border:1px solid var(--rule); border-radius:10px; padding:14px 16px; margin:10px 0; background:#fff }
+  .card.bad { border-color:#f3c2bd; background:#fff9f8 } .card.warn { border-color:#f0dfa8; background:#fffdf5 } .card.defect { border-color:#dcc4ea; background:#fcf8fe }
+  .kv { display:grid; grid-template-columns:150px 1fr; gap:4px 14px; font-size:13px } .kv dt { color:var(--muted) } .kv dd { margin:0 }
+  blockquote { margin:6px 0; padding:6px 12px; border-left:3px solid var(--rule); color:#374151; font-size:13px }
+  table { border-collapse:collapse; width:100%; font-size:13px; margin:8px 0 } th, td { border-bottom:1px solid var(--rule); padding:7px 8px; text-align:left; vertical-align:top } th { color:var(--muted); font-weight:500; font-size:11.5px }
+  .muted { color:var(--muted) } .small { font-size:12px } .num { font-variant-numeric:tabular-nums }
+  .stat { display:inline-block; min-width:120px; padding:10px 14px; border:1px solid var(--rule); border-radius:10px; margin:4px 8px 4px 0; cursor:pointer } .stat b { display:block; font-size:22px } .stat.bad b { color:var(--bad) } .stat.ok b { color:var(--ok) } .stat.warn b { color:var(--warn) } .stat.dead b { color:var(--dead) } .stat.defect b { color:var(--defect) }
+  .matrix td.c { text-align:center } .matrix .cell { display:inline-block; width:22px; height:22px; border-radius:6px; line-height:22px; font-size:12px; cursor:pointer } .matrix .h { background:var(--okbg); color:var(--ok) } .matrix .o { background:var(--badbg); color:var(--bad) } .matrix .oa { background:var(--warnbg); color:var(--warn) } .matrix .ci { outline:2px solid var(--cite) } .matrix th.rot { writing-mode:vertical-rl; transform:rotate(180deg); height:130px; font-size:11px }
+  .crumbs { font-size:12px; color:var(--muted); margin-bottom:8px } .crumbs a { color:var(--cite); cursor:pointer }
+  input[type=file] { font-size:12px; width:100% } .drop { border:1px dashed #b7c0cb; border-radius:8px; padding:10px; font-size:12px; color:var(--muted); text-align:center }
+  .legend span { margin-right:10px } .status { font-size:11px; padding:1px 6px; border-radius:4px; background:#eef0f3; color:#374151 }
+  .status.superseded { text-decoration:line-through; color:var(--muted) }
+  #panel { position:fixed; right:0; top:0; bottom:0; width:360px; background:#fff; border-left:1px solid var(--rule); box-shadow:-6px 0 18px rgba(0,0,0,.06); padding:18px; overflow:auto; transform:translateX(100%); transition:transform .15s } #panel.open { transform:none } #panel .close { float:right; cursor:pointer; color:var(--muted) }
+  pre { white-space:pre-wrap; font-size:12px; background:#f7f8fa; padding:8px; border-radius:6px }
+</style>
+</head>
+<body>
+<aside>
+  <h1>ADR &amp; Principles</h1>
+  <div class="drop">Open a graph (<code>.ttl</code>) written by <code>adr-and-principles-ingester</code><br><input type="file" id="file" accept=".ttl,.turtle,text/turtle"></div>
+  <div class="muted small" id="loaded" style="margin-top:6px"></div>
+  <div class="side-sec"><h3>Views</h3><div class="nav" id="nav-views"></div></div>
+  <div class="side-sec"><h3>Principles</h3><div class="nav" id="nav-prin"></div></div>
+  <div class="side-sec"><h3>Decisions</h3><div class="nav" id="nav-dec"></div></div>
+  <div class="side-sec"><h3>Artifacts</h3><div class="nav" id="nav-art"></div></div>
+  <div class="side-sec legend small muted"><span class="pill ok">honors</span><span class="pill bad">overrides · unacknowledged</span><span class="pill warn">overrides · acknowledged</span><span class="pill cite">cites</span><span class="pill dead">dead letter</span><span class="pill defect">defect</span></div>
+</aside>
+<main id="main"></main>
+<div id="panel"><span class="close" onclick="closePanel()">✕</span><div id="panel-body"></div></div>
+
+<script type="text/turtle" id="sample" data-name="larder-adr-with-implementation.ttl">
+@prefix dkg:  <https://w3id.org/dkg/ns#> .
+@prefix :     <https://w3id.org/dkg/graph/larder#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+<https://w3id.org/dkg/graph/larder>
+    a owl:Ontology ;
+    owl:imports <https://w3id.org/dkg/ns> , <https://w3id.org/dkg/ns/adr> ;
+    rdfs:label "Larder — ADR & Principles knowledge graph (seed 2026-09-15; grown 2026-12-28 with the implementation run's ADRs)" ;
+    rdfs:comment "Seeded from LarderArchitecturalPrinciples.md, ADR0001–ADR0005 and SadrsLarder.md. Uses the project's base IRI and the :D_SADR000n / :Ctx_ / :Act_ / :Con_ slugging of the existing project graph so it merges by concatenation. Grown 2026-12-28 (adr-and-principles-ingester, grow mode) with the 17 ADRs of the Cook Assistance implementation run — ADR0006–ADR0021 and SADR0008, Additions included — and their index README.md; additive only." .
+
+##############################################################################
+# 1. Artifacts
+##############################################################################
+
+:Art_Principles_Larder a dkg:PrinciplesDocument , dkg:Artifact ;
+    rdfs:label "LarderArchitecturalPrinciples.md" ;
+    rdfs:comment "9 entries under 8 IDs (AP0005 used twice). All Adopted, all last amended 2026-09-10." ;
+    dkg:ingestedAt "2026-09-15"^^xsd:date ;
+    dkg:defect "Two entries carry the ID AP0005: 'AP0005—Automatic Testing' and 'AP0005 —Micro-UIs'. Kept verbatim in dkg:principleId; disambiguated only in the IRIs :Prin_AP0005a_AutomaticTesting / :Prin_AP0005b_MicroUIs." ;
+    dkg:defect "AP0007 Monitoring carries the Implications line 'Using a large monolithic frontend would us slow down.' — identical to AP0005 Micro-UIs and unrelated to monitoring. Copy-paste; emitted verbatim on :Prin_AP0007_Monitoring." .
+
+:Art_ADR_ADR0001 a dkg:ADRDocument , dkg:Artifact ;
+    rdfs:label "ADR0001-Monolith.md" ;
+    rdfs:comment "Full-form: Decision / Context / Options considered (3) / Consequences table / Advice ('see meeting protocol')." ;
+    dkg:ingestedAt "2026-09-15"^^xsd:date .
+
+:Art_ADR_ADR0002 a dkg:ADRDocument , dkg:Artifact ;
+    rdfs:label "ADR0002-Database.md" ;
+    rdfs:comment "Full-form, same shape as ADR0001." ;
+    dkg:ingestedAt "2026-09-15"^^xsd:date .
+
+:Art_ADR_ADR0003 a dkg:ADRDocument , dkg:Artifact ;
+    rdfs:label "ADR0003-AsynchronousCommunication.md" ;
+    rdfs:comment "Full-form. Context references an image ../09_ContextMap.jpg that was not supplied." ;
+    dkg:ingestedAt "2026-09-15"^^xsd:date .
+
+:Art_ADR_ADR0004 a dkg:ADRDocument , dkg:Artifact ;
+    rdfs:label "ADR0004-SynchronousCommunicationViaMicroUi.md" ;
+    rdfs:comment "Full-form. Filename says 'MicroUi', title says 'per UI'; body is about REST vs GraphQL vs WebHooks." ;
+    dkg:ingestedAt "2026-09-15"^^xsd:date .
+
+:Art_ADR_ADR0005 a dkg:ADRDocument , dkg:Artifact ;
+    rdfs:label "ADR0005-Orchestrator.md" ;
+    rdfs:comment "Full-form; the only ADR with prose Key Architectural Drivers and the only one citing no principle." ;
+    dkg:ingestedAt "2026-09-15"^^xsd:date .
+
+:Art_ADRLog_SadrsLarder a dkg:ADRLog , dkg:Artifact ;
+    rdfs:label "SadrsLarder.md — small ADR log" ;
+    rdfs:comment "7 rows, SADR0001–SADR0007, one author (Junker), 2026-09-07 to 2026-09-11. Same IRIs as the project's existing graph." ;
+    dkg:ingestedAt "2026-09-15"^^xsd:date .
+
+##############################################################################
+# 2. Domain nodes the principles and decisions mention
+#    (slugged as the existing project graph slugs them, so they merge by IRI)
+##############################################################################
+
+:Ctx_RecipeCatalog a dkg:BoundedContext ; skos:prefLabel "Recipe Catalog" ;
+    dkg:source :Art_ADR_ADR0001 , :Art_ADR_ADR0005 ; dkg:locator "Modular monolith, module list" ; dkg:confidence dkg:OnArtifact .
+:Ctx_MealPlanning a dkg:BoundedContext ; skos:prefLabel "Meal Planning" ;
+    dkg:source :Art_ADR_ADR0001 ; dkg:locator "Modular monolith, module list" ; dkg:confidence dkg:OnArtifact .
+:Ctx_CookProfile a dkg:BoundedContext ; skos:prefLabel "Cook Profile" ;
+    rdfs:comment "ADR0001: 'as ACL to the external used IAM'" ;
+    dkg:source :Art_ADR_ADR0001 ; dkg:locator "Modular monolith, module list" ; dkg:confidence dkg:OnArtifact .
+:Ctx_GrandmaAvatarAI a dkg:BoundedContext ; skos:prefLabel "Grandma Avatar AI" ;
+    rdfs:comment "ADR0001: 'as ACL to the external used AI'. ADR0003 calls the same thing 'Grandma Avatar'. The module wraps the external system :Act_GrandmaAvatar; the two are related, not the same node (context vs external system)." ;
+    dkg:mentions :Act_GrandmaAvatar ;
+    dkg:source :Art_ADR_ADR0001 , :Art_ADR_ADR0003 , :Art_ADR_ADR0005 ; dkg:locator "Modular monolith, module list" ; dkg:confidence dkg:OnArtifact .
+:Ctx_Notification a dkg:BoundedContext ; skos:prefLabel "Notification" ;
+    dkg:source :Art_ADR_ADR0001 , :Art_ADR_ADR0003 , :Art_ADR_ADR0005 ; dkg:locator "Modular monolith, module list" ; dkg:confidence dkg:OnArtifact .
+:Ctx_CookingAssistance a dkg:BoundedContext ; skos:prefLabel "Cooking Assistance" ;
+    dkg:source :Art_ADR_ADR0001 , :Art_ADR_ADR0003 , :Art_ADR_ADR0005 ; dkg:locator "Modular monolith, module list" ; dkg:confidence dkg:OnArtifact .
+:Ctx_Media a dkg:BoundedContext ; skos:prefLabel "Media" ;
+    rdfs:comment "ADR0001: 'as specific implementation to an external used bucket'" ;
+    dkg:source :Art_ADR_ADR0001 , :Art_ADR_ADR0005 ; dkg:locator "Modular monolith, module list" ; dkg:confidence dkg:OnArtifact .
+:Ctx_ConsentManagement a dkg:BoundedContext ; skos:prefLabel "Consent Management" ;
+    rdfs:comment "ADR0001: 'as ACL to an external used Consent Management'" ;
+    dkg:source :Art_ADR_ADR0001 , :Art_ADR_ADR0005 ; dkg:locator "Modular monolith, module list" ; dkg:confidence dkg:OnArtifact .
+:Ctx_MealPreparation a dkg:BoundedContext ; skos:prefLabel "Meal Preparation" ;
+    dkg:source :Art_ADR_ADR0001 , :Art_ADR_ADR0005 ; dkg:locator "Modular monolith, module list" ; dkg:confidence dkg:OnArtifact .
+:Ctx_Sharing a dkg:BoundedContext ; skos:prefLabel "Sharing" ;
+    dkg:source :Art_ADR_ADR0001 , :Art_ADR_ADR0005 ; dkg:locator "Modular monolith, module list" ; dkg:confidence dkg:OnArtifact .
+
+# Named only in ADR0005's drivers; absent from ADR0001's module list and from every DDD artifact in the project.
+:Ctx_PaywallForPremiumContent a dkg:BoundedContext ; skos:prefLabel "Paywall for Premium Content" ;
+    rdfs:comment "Appears only in ADR0005 'Unified View Aggregation & Gating'. Not in ADR0001's ten modules." ;
+    dkg:source :Art_ADR_ADR0005 ; dkg:locator "Context, Key Architectural Drivers, third bullet" ; dkg:confidence dkg:OnArtifact .
+:Ctx_AdsManagement a dkg:BoundedContext ; skos:prefLabel "Ads Management" ;
+    rdfs:comment "Appears only in ADR0005 'Choreography for Decoupled Extras'. Not in ADR0001's ten modules." ;
+    dkg:source :Art_ADR_ADR0005 ; dkg:locator "Context, Key Architectural Drivers, fourth bullet" ; dkg:confidence dkg:OnArtifact .
+
+:Act_Chef a dkg:Actor ; skos:prefLabel "Chef" ;
+    dkg:source :Art_ADRLog_SadrsLarder , :Art_ADR_ADR0005 ; dkg:locator "SADR0001" ; dkg:confidence dkg:OnArtifact .
+:Act_Community a dkg:Actor ; skos:prefLabel "Community" ;
+    dkg:source :Art_ADRLog_SadrsLarder ; dkg:locator "SADR0001" ; dkg:confidence dkg:OnArtifact .
+:Act_GrandmaAvatar a dkg:ExternalSystem ; skos:prefLabel "Grandma Avatar" ;
+    dkg:source :Art_ADRLog_SadrsLarder , :Art_ADR_ADR0003 ; dkg:locator "SADR0001; ADR0003 Context" ; dkg:confidence dkg:OnArtifact .
+
+:Con_MealPlan a dkg:Concept ; skos:prefLabel "Menu" ; skos:altLabel "Meal plan" ;
+    rdfs:comment "Renamed by SADR0003 (Adopted, supersedes SADR0002): 'Menu is used for Menu and Meal plan'. IRI keeps the board's wording." ;
+    dkg:source :Art_ADRLog_SadrsLarder ; dkg:locator "SADR0002, SADR0003" ; dkg:confidence dkg:OnArtifact .
+:Con_Menu a dkg:Concept ; skos:prefLabel "Menu" ;
+    dkg:source :Art_ADRLog_SadrsLarder ; dkg:locator "SADR0003" ; dkg:confidence dkg:OnArtifact .
+:Con_HelpRequest a dkg:Concept ; skos:prefLabel "Help request" ;
+    rdfs:comment "SADR0004 splits the one-word 'Help' into Help request (what the Cook asks for) and Help response (what is provided)." ;
+    dkg:source :Art_ADRLog_SadrsLarder ; dkg:locator "SADR0004" ; dkg:confidence dkg:OnArtifact .
+:Con_HelpResponse a dkg:Concept ; skos:prefLabel "Help response" ; skos:altLabel "Help" ;
+    dkg:source :Art_ADRLog_SadrsLarder ; dkg:locator "SADR0004" ; dkg:confidence dkg:OnArtifact .
+:Con_UserInterface a dkg:Concept ; skos:prefLabel "UI" ; skos:altLabel "micro-UI" , "User Interface" ;
+    dkg:source :Art_Principles_Larder , :Art_ADR_ADR0004 , :Art_ADR_ADR0005 ; dkg:locator "AP0005 Micro-UIs, AP0006" ; dkg:confidence dkg:OnArtifact .
+:Con_AppShell a dkg:Concept ; skos:prefLabel "AppShell" ;
+    dkg:source :Art_ADR_ADR0005 ; dkg:locator "Decision" ; dkg:confidence dkg:OnArtifact .
+
+##############################################################################
+# 3. Principles
+##############################################################################
+
+:Prin_AP0001_MonolithBeforeMicroservices a dkg:Principle ;
+    skos:prefLabel "Monolith before Microservices" ;
+    dkg:principleId "AP0001" ;
+    dkg:statement "We will always start with a deployment monolith before cutting services out. However, the modules are modular regarding DDD principles." ;
+    dkg:rationale "In the beginning, we do not know exactly the load and performance issues the single services have to face. Therefore, we will cut later with more experience." ;
+    dkg:implication "We will have later costs for cutting out services. The teams need to be disciplined to follow the strict boundaries of the Bounded Contexts." ;
+    dkg:scope "deployment shape; 'the modules are modular regarding DDD principles'" ;
+    dkg:status "Adopted" ; dkg:amendedAt "2026-09-10"^^xsd:date ;
+    dkg:testable true ;
+    dkg:source :Art_Principles_Larder ; dkg:locator "AP0001" ; dkg:confidence dkg:OnArtifact .
+
+:Prin_AP0002_AsyncBetweenContexts a dkg:Principle ;
+    skos:prefLabel "Asynchronous Communication before Synchronous" ;
+    dkg:principleId "AP0002" ;
+    dkg:statement "For communication between Bounded Contexts asynchronous communication is preferred." ;
+    dkg:rationale "Asynchronous communication guarantees the loose coupling between Bounded Contexts." ;
+    dkg:implication "Loose coupling guarantees that we can later maintain and operate our application without large downtimes." ;
+    dkg:scope "between Bounded Contexts" ;
+    dkg:status "Adopted" ; dkg:amendedAt "2026-09-10"^^xsd:date ;
+    dkg:testable true ;
+    dkg:source :Art_Principles_Larder ; dkg:locator "AP0002" ; dkg:confidence dkg:OnArtifact .
+
+:Prin_AP0003_UsingDDD a dkg:Principle ;
+    skos:prefLabel "Using DDD" ;
+    dkg:principleId "AP0003" ;
+    dkg:statement "For design of our functional architecture, we will apply the principles of DDD." ;
+    dkg:rationale "Architecture coming out of the blue does not support the business requirements functionally." ;
+    dkg:implication "We need to support the functions required by business. Moreover, we need to support the maintenance of those functions for the upcoming years." ;
+    dkg:scope "functional architecture" ;
+    dkg:status "Adopted" ; dkg:amendedAt "2026-09-10"^^xsd:date ;
+    dkg:testable true ;
+    rdfs:comment "Close call on testability. Checkable in a weak sense: a decision that cuts modules along something other than Bounded Contexts, or names a module no DDD artifact has, would fail it. Kept testable on that reading (dkg:Inferred judgement)." ;
+    dkg:source :Art_Principles_Larder ; dkg:locator "AP0003" ; dkg:confidence dkg:OnArtifact .
+
+:Prin_AP0004_UsingResiduality a dkg:Principle ;
+    skos:prefLabel "Using Residuality" ;
+    dkg:principleId "AP0004" ;
+    dkg:statement "For design of our technical architecture, we will apply the principles of Residuality Theory." ;
+    dkg:rationale "Stressing an architecture with randomly selected stressors creates more sustaining architectures." ;
+    dkg:implication "We do not know what future brings, therefore, we need the robust and best equipped architecture." ;
+    dkg:scope "technical architecture" ;
+    dkg:status "Adopted" ; dkg:amendedAt "2026-09-10"^^xsd:date ;
+    dkg:testable true ;
+    rdfs:comment "Testable as a process rule: an ADR either records the stressors it was tested against or it does not. None of the five does." ;
+    dkg:source :Art_Principles_Larder ; dkg:locator "AP0004" ; dkg:confidence dkg:OnArtifact .
+
+:Prin_AP0005a_AutomaticTesting a dkg:Principle ;
+    skos:prefLabel "Automatic Testing" ;
+    dkg:principleId "AP0005" ;
+    dkg:statement "We can test our system by 95% automatically." ;
+    dkg:rationale "Manual tests are too slow to allow us to test our system manually." ;
+    dkg:implication "We need to follow a Test-Driven-Approach consequently." ;
+    dkg:status "Adopted" ; dkg:amendedAt "2026-09-10"^^xsd:date ;
+    dkg:testable true ;
+    dkg:defect "Shares the ID AP0005 with the Micro-UIs entry that follows it in the document." ;
+    dkg:source :Art_Principles_Larder ; dkg:locator "AP0005 (first occurrence)" ; dkg:confidence dkg:OnArtifact .
+
+:Prin_AP0005b_MicroUIs a dkg:Principle ;
+    skos:prefLabel "Micro-UIs" ;
+    dkg:principleId "AP0005" ;
+    dkg:statement "The Bounded Context publish their own UI as micro-UIs." ;
+    dkg:rationale "The teams developing the Bounded Contexts must be as independent as possible. The UIs are part of the Bounded Contexts projects. The micro UIs can use a common platform, so that they appear out of one hand." ;
+    dkg:implication "Using a large monolithic frontend would us slow down." ;
+    dkg:scope "UIs of Bounded Contexts" ;
+    dkg:status "Adopted" ; dkg:amendedAt "2026-09-10"^^xsd:date ;
+    dkg:testable true ;
+    dkg:defect "Shares the ID AP0005 with the Automatic Testing entry that precedes it in the document." ;
+    dkg:mentions :Con_UserInterface ;
+    dkg:source :Art_Principles_Larder ; dkg:locator "AP0005 (second occurrence)" ; dkg:confidence dkg:OnArtifact .
+
+:Prin_AP0006_SyncForUIs a dkg:Principle ;
+    skos:prefLabel "Synchronous communication for UIs" ;
+    dkg:principleId "AP0006" ;
+    dkg:statement "UI communication is done synchronously." ;
+    dkg:rationale "UIs require synchronous communication." ;
+    dkg:implication "UIs must communicate with humans, who expect to get immediate answers." ;
+    dkg:scope "UI communication" ;
+    dkg:status "Adopted" ; dkg:amendedAt "2026-09-10"^^xsd:date ;
+    dkg:testable true ;
+    dkg:mentions :Con_UserInterface ;
+    dkg:source :Art_Principles_Larder ; dkg:locator "AP0006" ; dkg:confidence dkg:OnArtifact .
+
+:Prin_AP0007_Monitoring a dkg:Principle ;
+    skos:prefLabel "Monitoring" ;
+    dkg:principleId "AP0007" ;
+    dkg:statement "The system can be monitored to identify system-critical states reliable and fast." ;
+    dkg:rationale "The operation of the software must be almost completely automated. We need to get a reliable alarm system based on a reliable monitoring system" ;
+    dkg:implication "Using a large monolithic frontend would us slow down." ;
+    dkg:status "Adopted" ; dkg:amendedAt "2026-09-10"^^xsd:date ;
+    dkg:testable true ;
+    dkg:defect "Implications line is a verbatim copy of AP0005 Micro-UIs' Implications and does not concern monitoring." ;
+    dkg:source :Art_Principles_Larder ; dkg:locator "AP0007" ; dkg:confidence dkg:OnArtifact .
+
+:Prin_AP0008_FineGrainedAccessRights a dkg:Principle ;
+    skos:prefLabel "Fine grained access rights" ;
+    dkg:principleId "AP0008" ;
+    dkg:statement "Domain artifacts are controlled by a fine-grained access control." ;
+    dkg:rationale "The software will increase with time, and we need to respect the personal and author rights of our users." ;
+    dkg:implication "With more coarse grained rights, we could contradict legal regulations." ;
+    dkg:scope "domain artifacts" ;
+    dkg:status "Adopted" ; dkg:amendedAt "2026-09-10"^^xsd:date ;
+    dkg:testable true ;
+    dkg:source :Art_Principles_Larder ; dkg:locator "AP0008" ; dkg:confidence dkg:OnArtifact .
+
+# Principle-vs-principle: AP0002 (async) and AP0006 (sync) look opposed but are
+# scoped apart — "between Bounded Contexts" vs "UI communication". No
+# dkg:inTensionWith is emitted; the near-miss is reported, not recorded.
+
+##############################################################################
+# 4. Questions the full-form ADRs answer (minted from their Context sections)
+##############################################################################
+
+:Q_DeploymentShape_ADR0001 a dkg:Question ;
+    skos:prefLabel "Which deployment shape do Larder's Bounded Contexts take — modular monolith, microservices, or monolith?" ;
+    dkg:source :Art_ADR_ADR0001 ; dkg:locator "Context" ; dkg:confidence dkg:Implied .
+
+:Q_DatabaseArrangement_ADR0002 a dkg:Question ;
+    skos:prefLabel "How are the modules' databases arranged — one instance with a schema per Bounded Context, one instance per context, or one shared database?" ;
+    dkg:source :Art_ADR_ADR0002 ; dkg:locator "Context" ; dkg:confidence dkg:Implied .
+
+:Q_AssistanceBordersCommunication_ADR0003 a dkg:Question ;
+    skos:prefLabel "How do Cooking Assistance ↔ Notification and Cooking Assistance ↔ Grandma Avatar communicate?" ;
+    rdfs:comment "Restates the sync-vs-async border questions the project's architecture-question agenda already raised; wire dkg:proposedSameAs to them on merge." ;
+    dkg:source :Art_ADR_ADR0003 ; dkg:locator "Context" ; dkg:confidence dkg:OnArtifact .
+
+:Q_UICommunication_ADR0004 a dkg:Question ;
+    skos:prefLabel "How do the user interfaces communicate with the Bounded Contexts?" ;
+    dkg:source :Art_ADR_ADR0004 ; dkg:locator "Context" ; dkg:confidence dkg:Implied .
+
+:Q_MicroUIComposition_ADR0005 a dkg:Question ;
+    skos:prefLabel "How are the Bounded Contexts' micro-UIs composed into one application — orchestrated by an AppShell or choreographed?" ;
+    dkg:source :Art_ADR_ADR0005 ; dkg:locator "Context" ; dkg:confidence dkg:Implied .
+
+# Open — raised by ADR0005, answered by nothing
+:Q_OrchestratorAggregationReadsWhat a dkg:Question ;
+    skos:prefLabel "When the orchestrator 'synthesizes live data' from Recipe Catalog, Meal Preparation and Cooking Assistance, does it read published read models or query each context live? Live queries would engage AP0002." ;
+    dkg:mentions :Ctx_RecipeCatalog , :Ctx_MealPreparation , :Ctx_CookingAssistance ;
+    dkg:source :Art_ADR_ADR0005 ; dkg:locator "Context, 'Unified View Aggregation & Gating'" ; dkg:confidence dkg:Implied .
+
+# Open — raised by ADR0005's module list
+:Q_ModulesOnlyInADR0005 a dkg:Question ;
+    skos:prefLabel "Paywall for Premium Content and Ads Management appear only in ADR0005. Are they Bounded Contexts (then ADR0001's module list is short), features of existing ones, or out of scope?" ;
+    dkg:mentions :Ctx_PaywallForPremiumContent , :Ctx_AdsManagement ;
+    dkg:source :Art_ADR_ADR0005 ; dkg:locator "Context, Key Architectural Drivers" ; dkg:confidence dkg:Implied .
+
+##############################################################################
+# 5. Decisions — full-form ADRs
+##############################################################################
+
+:D_ADR0001 a dkg:Decision ;
+    skos:prefLabel "Using Monolith" ;
+    dkg:decisionId "ADR0001" ;
+    dkg:status "Adopted" ; dkg:decidedAt "2026-09-10"^^xsd:date ; dkg:decidedBy "Annegret Junker, Architect" ;
+    dkg:decidedOption "We will implement Larder as Monolith." ;
+    dkg:rationale "We defined Bounded Contexts of the Larder application. Those Bounded Contexts are modules in our application." ;
+    dkg:consideredOption "Modular monolith" , "Microservices" , "Monolith" ;
+    dkg:consequence "Implementation: Higher effort" , "Maintenance: Higher effort" , "Operation: Small effort" , "Enhancements: Small effort" ;
+    dkg:sourceFormat "full-form" ;
+    dkg:defect "The bolded Decision line reads 'We will implement Larder as Monolith.', but the Options section marks the plain 'Monolith' option as contradicting AP0001, lists ten modules under 'Modular monolith', and ADR0002's Context speaks of 'the modular monolith'. Cross-check done on the modular-monolith reading; consequences listed are the Modular Monolith column." ;
+    dkg:cites :Prin_AP0001_MonolithBeforeMicroservices ;
+    dkg:honors :Prin_AP0001_MonolithBeforeMicroservices , :Prin_AP0003_UsingDDD ;
+    dkg:answers :Q_DeploymentShape_ADR0001 ;
+    dkg:mentions :Ctx_RecipeCatalog , :Ctx_MealPlanning , :Ctx_CookProfile , :Ctx_GrandmaAvatarAI , :Ctx_Notification ,
+                 :Ctx_CookingAssistance , :Ctx_Media , :Ctx_ConsentManagement , :Ctx_MealPreparation , :Ctx_Sharing ;
+    dkg:source :Art_ADR_ADR0001 ; dkg:locator "ADR0001" ; dkg:confidence dkg:OnArtifact .
+
+:As_ADR0001_honors_AP0001 a dkg:Assertion ;
+    rdf:subject :D_ADR0001 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0001_MonolithBeforeMicroservices ;
+    dkg:citedBy "explicit" ;
+    rdfs:comment "Modular monolith option: 'Advantages: Easy to maintain and to operate (see AP0001)'; both alternatives marked '(contradicts AP0001)'. Holds only on the modular-monolith reading — see the Decision's dkg:defect." ;
+    dkg:source :Art_ADR_ADR0001 ; dkg:confidence dkg:OnArtifact .
+
+:As_ADR0001_honors_AP0003 a dkg:Assertion ;
+    rdf:subject :D_ADR0001 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0003_UsingDDD ;
+    dkg:citedBy "incidental" ;
+    rdfs:comment "Context: 'Those Bounded Contexts are modules in our application.' The modules are cut along the DDD contexts; AP0003 is not named." ;
+    dkg:source :Art_ADR_ADR0001 ; dkg:confidence dkg:Implied .
+
+:D_ADR0002 a dkg:Decision ;
+    skos:prefLabel "Using One Database Instance" ;
+    dkg:decisionId "ADR0002" ;
+    dkg:status "Adopted" ; dkg:decidedAt "2026-09-10"^^xsd:date ; dkg:decidedBy "Annegret Junker, Architect" ;
+    dkg:decidedOption "We will use one database instance for Larder." ;
+    dkg:rationale "The Bounded Contexts modules in the modular monolith need databases." ;
+    dkg:consideredOption "One database instance with schemas per Bounded Context" , "One database instance per Bounded Contexts" , "One database for all" ;
+    dkg:consequence "Implementation: More discipline" , "Maintenance: Easier" , "Operation: Secure" , "Enhancements: Small effort" ;
+    dkg:sourceFormat "full-form" ;
+    dkg:defect "Decision line 'one database instance' fits both option 1 (one instance, schema per context) and option 3 (one database for all); read as option 1, the only one not marked as contradicting AP0001." ;
+    dkg:defect "Consequences table column headers are 'Modular Monolith | Microservices | Monolith' — copied from ADR0001 and not the three database options this ADR compares." ;
+    dkg:defect "Option 'One database for all' has a truncated sentence: 'Disadvantage: The Domain Models are easily (contradicts AP0001).'" ;
+    dkg:cites :Prin_AP0001_MonolithBeforeMicroservices ;
+    dkg:honors :Prin_AP0001_MonolithBeforeMicroservices , :Prin_AP0003_UsingDDD ;
+    dkg:answers :Q_DatabaseArrangement_ADR0002 ;
+    dkg:source :Art_ADR_ADR0002 ; dkg:locator "ADR0002" ; dkg:confidence dkg:OnArtifact .
+
+:As_ADR0002_honors_AP0001 a dkg:Assertion ;
+    rdf:subject :D_ADR0002 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0001_MonolithBeforeMicroservices ;
+    dkg:citedBy "explicit" ;
+    rdfs:comment "Option 1: 'Advantages: Easy to maintain and to operate (see AP0001)'; options 2 and 3 each '(contradicts AP0001)'." ;
+    dkg:source :Art_ADR_ADR0002 ; dkg:confidence dkg:OnArtifact .
+
+:As_ADR0002_honors_AP0003 a dkg:Assertion ;
+    rdf:subject :D_ADR0002 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0003_UsingDDD ;
+    dkg:citedBy "incidental" ;
+    rdfs:comment "'decoupled schemas … its own database user who can only access the belonging schema' keeps each context's model private — the storage-level form of a Bounded Context. AP0003 not named." ;
+    dkg:source :Art_ADR_ADR0002 ; dkg:confidence dkg:Implied .
+
+:D_ADR0003 a dkg:Decision ;
+    skos:prefLabel "Using Asynchronous Communication" ;
+    dkg:decisionId "ADR0003" ;
+    dkg:status "Adopted" ; dkg:decidedAt "2026-09-10"^^xsd:date ; dkg:decidedBy "Annegret Junker, Architect" ;
+    dkg:decidedOption "We will use asynchronous communication with RabbitMQ." ;
+    dkg:rationale "Cooking Assistance and Notification and Cooking Assistance and Grandma Avatar need asynchronous communication based on the DDD analysis. (references ../09_ContextMap.jpg, not supplied)" ;
+    dkg:consideredOption "Asynchronous communication via RabbitMQ" , "Asynchronous communication via Kafka" , "Using of synchronous communication" ;
+    dkg:consequence "Implementation: Medium effort" , "Available skills: Available" , "Functional: suited" ;
+    dkg:sourceFormat "full-form" ;
+    dkg:cites :Prin_AP0002_AsyncBetweenContexts ;
+    dkg:honors :Prin_AP0002_AsyncBetweenContexts , :Prin_AP0003_UsingDDD ;
+    dkg:answers :Q_AssistanceBordersCommunication_ADR0003 ;
+    dkg:mentions :Ctx_CookingAssistance , :Ctx_Notification , :Ctx_GrandmaAvatarAI , :Act_GrandmaAvatar ;
+    dkg:source :Art_ADR_ADR0003 ; dkg:locator "ADR0003" ; dkg:confidence dkg:OnArtifact .
+
+:As_ADR0003_honors_AP0002 a dkg:Assertion ;
+    rdf:subject :D_ADR0003 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0002_AsyncBetweenContexts ;
+    dkg:citedBy "explicit" ;
+    rdfs:comment "'Advantages: It is supported by principles (see AP0002)'; the synchronous option 'contradicts AP0002'. Scope matches: the borders named are between Bounded Contexts." ;
+    dkg:source :Art_ADR_ADR0003 ; dkg:confidence dkg:OnArtifact .
+
+:As_ADR0003_honors_AP0003 a dkg:Assertion ;
+    rdf:subject :D_ADR0003 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0003_UsingDDD ;
+    dkg:citedBy "incidental" ;
+    rdfs:comment "Context: 'need asynchronous communication based on the DDD analysis'; synchronous option 'contradicts the business analysis (see Context Map)'. Reasons from the DDD artifacts without naming AP0003." ;
+    dkg:source :Art_ADR_ADR0003 ; dkg:confidence dkg:Implied .
+
+:D_ADR0004 a dkg:Decision ;
+    skos:prefLabel "Synchronous Communication per UI" ;
+    dkg:decisionId "ADR0004" ;
+    dkg:status "Adopted" ; dkg:decidedAt "2026-09-10"^^xsd:date ; dkg:decidedBy "Annegret Junker, Architect" ;
+    dkg:decidedOption "We will use synchronous communication for User Interfaces." ;
+    dkg:rationale "Most of the Bounded Contexts need user interactions that should be done synchronously via REST API." ;
+    dkg:consideredOption "Synchronous via REST API" , "Synchronous via GraphQL" , "Using of asynchronous communication with WebHooks" ;
+    dkg:consequence "Implementation: Small effort" , "Security: Fine grained" ;
+    dkg:sourceFormat "full-form" ;
+    dkg:cites :Prin_AP0006_SyncForUIs , :Prin_AP0008_FineGrainedAccessRights ;
+    dkg:honors :Prin_AP0006_SyncForUIs , :Prin_AP0008_FineGrainedAccessRights ;
+    dkg:answers :Q_UICommunication_ADR0004 ;
+    dkg:mentions :Con_UserInterface ;
+    dkg:source :Art_ADR_ADR0004 ; dkg:locator "ADR0004" ; dkg:confidence dkg:OnArtifact .
+
+:As_ADR0004_honors_AP0006 a dkg:Assertion ;
+    rdf:subject :D_ADR0004 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0006_SyncForUIs ;
+    dkg:citedBy "explicit" ;
+    rdfs:comment "'Advantages: It is supported by principles (see AP0006)'; the WebHooks option 'contradicts AP0006'." ;
+    dkg:source :Art_ADR_ADR0004 ; dkg:confidence dkg:OnArtifact .
+
+:As_ADR0004_honors_AP0008 a dkg:Assertion ;
+    rdf:subject :D_ADR0004 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0008_FineGrainedAccessRights ;
+    dkg:citedBy "by-elimination" ;
+    rdfs:comment "AP0008 is cited only against the losing GraphQL option ('contradicts a fine-grained control of access rights'). The winning REST option is never said to honor it; the Consequences row 'Security: Fine grained' is the only positive evidence." ;
+    dkg:source :Art_ADR_ADR0004 ; dkg:confidence dkg:OnArtifact .
+
+:D_ADR0005 a dkg:Decision ;
+    skos:prefLabel "Orchestrator UI" ;
+    dkg:decisionId "ADR0005" ;
+    dkg:status "Adopted" ; dkg:decidedAt "2026-09-10"^^xsd:date ; dkg:decidedBy "Annegret Junker, Architect" ;
+    dkg:decidedOption "We will use an orchestrator for the UI or Larder. It ingests the micro UIs of the Bounded Context and provides an AppShell." ;
+    dkg:rationale "Key Architectural Drivers: Guided Cooking Workflows (strict sequential progression, timers, hands-free voice); Catastrophe & Rescue Management (conditional modal branching across Meal Preparation, Cooking Assistance, Media, Grandma Avatar AI); Unified View Aggregation & Gating (live data from Recipe Catalog, Meal Preparation, Cooking Assistance; rules from Consent Management and Paywall); Choreography for Decoupled Extras (Notification toasts, Sharing feed, Ads Management subscribe to MealPrepared / ThanksGiven)." ;
+    dkg:consideredOption "Orchestrator" , "Choreography" ;
+    dkg:consequence "Implementation: Larger effort in AppShell" , "Team independence: All teams depend on AppShell team." ;
+    dkg:sourceFormat "full-form" ;
+    dkg:defect "The 'Choreography' option's text describes a hybrid ('Centralizing interactive user flows through a UI orchestrator while leveraging event-driven choreography for ambient widgets'), i.e. the chosen design, not the alternative it is meant to be." ;
+    dkg:defect "Decision line typo: 'for the UI or Larder' (of Larder)." ;
+    dkg:overrides :Prin_AP0005b_MicroUIs ;
+    dkg:answers :Q_MicroUIComposition_ADR0005 ;
+    dkg:raises :Q_OrchestratorAggregationReadsWhat , :Q_ModulesOnlyInADR0005 ;
+    dkg:mentions :Con_UserInterface , :Con_AppShell , :Ctx_MealPreparation , :Ctx_CookingAssistance , :Ctx_Media , :Ctx_GrandmaAvatarAI ,
+                 :Ctx_RecipeCatalog , :Ctx_ConsentManagement , :Ctx_Notification , :Ctx_Sharing , :Ctx_PaywallForPremiumContent , :Ctx_AdsManagement , :Act_Chef ;
+    dkg:source :Art_ADR_ADR0005 ; dkg:locator "ADR0005" ; dkg:confidence dkg:OnArtifact .
+
+:As_ADR0005_overrides_AP0005b a dkg:Assertion ;
+    rdf:subject :D_ADR0005 ; rdf:predicate dkg:overrides ; rdf:object :Prin_AP0005b_MicroUIs ;
+    dkg:acknowledged false ;
+    rdfs:comment "AP0005 rationale: 'The teams developing the Bounded Contexts must be as independent as possible.' ADR0005 consequences: 'All teams depend on AppShell team.' The ADR records the consequence but never names the principle it cuts against, gives no reason for accepting the loss of independence, and is the only ADR of five that cites no principle at all. The statement's letter (contexts publish micro-UIs, which the orchestrator ingests) is kept; the rationale is contradicted." ;
+    dkg:source :Art_ADR_ADR0005 ; dkg:confidence dkg:Implied .
+
+##############################################################################
+# 6. Decisions — small ADR log (transcribed per ingest-small-adr.md)
+##############################################################################
+
+:Q_HelpRequestAddressedToWhom_SADR0001 a dkg:Question ;
+    skos:prefLabel "A Help Request is 'at 1 Grandma Avatar' and 'at 1 Community' — is every request addressed to both, and never to a Chef?" ;
+    rdfs:comment "Restates a glossary-brief open question; wire dkg:proposedSameAs to it on merge." ;
+    dkg:source :Art_ADRLog_SadrsLarder ; dkg:locator "SADR0001, Question" ; dkg:confidence dkg:OnArtifact .
+
+:D_SADR0001 a dkg:Decision ;
+    skos:prefLabel "Chef needs to be accessed exclusively" ;
+    dkg:decisionId "SADR0001" ;
+    dkg:decidedAt "2026-09-07"^^xsd:date ; dkg:status "Adopted" ; dkg:decidedBy "Junker" ;
+    dkg:decidedOption "Chef needs to be accessed exclusively" ;
+    dkg:consideredOption "Chef is accessed exclusively" , "Chef is accessed besides Grandma Avatar and Community" ;
+    dkg:sourceFormat "small-log" ;
+    dkg:answers :Q_HelpRequestAddressedToWhom_SADR0001 ;
+    dkg:mentions :Act_Chef , :Act_GrandmaAvatar , :Act_Community , :Con_HelpRequest ;
+    dkg:source :Art_ADRLog_SadrsLarder ; dkg:locator "SADR0001" ; dkg:confidence dkg:OnArtifact .
+
+:Q_MealPlanCorresponds_SADR0002 a dkg:Question ;
+    skos:prefLabel "Dinner has 1 Menu, Menu has 1..* Course, Course contains 1..* Meal, Meal with 1 Recipe — which of these does the board's 'Meal plan' correspond to?" ;
+    rdfs:comment "Restates the pivotal-event cut's 'Meal plan is read by nobody' question in glossary terms; wire dkg:proposedSameAs on merge." ;
+    dkg:source :Art_ADRLog_SadrsLarder ; dkg:locator "SADR0002, Question" ; dkg:confidence dkg:OnArtifact .
+
+:D_SADR0002 a dkg:Decision ;
+    skos:prefLabel "Meal Plan" ;
+    dkg:decisionId "SADR0002" ;
+    dkg:decidedAt "2026-09-08"^^xsd:date ; dkg:status "Superseded" ; dkg:decidedBy "Junker" ;
+    dkg:decidedOption "Meal plan is used for Menu and Meal plan" ;
+    dkg:consideredOption "Meal plan or Menu as term" ;   # one cell, not split
+    dkg:sourceFormat "small-log" ;
+    dkg:answers :Q_MealPlanCorresponds_SADR0002 ;
+    dkg:mentions :Con_MealPlan , :Con_Menu ;
+    dkg:source :Art_ADRLog_SadrsLarder ; dkg:locator "SADR0002" ; dkg:confidence dkg:OnArtifact .
+
+:Q_MealPlanCorresponds_SADR0003 a dkg:Question ;
+    skos:prefLabel "Dinner has 1 Menu, Menu has 1..* Course, Course contains 1..* Meal, Meal with 1 Recipe — which of these does the board's 'Meal plan' correspond to?" ;
+    dkg:proposedSameAs :Q_MealPlanCorresponds_SADR0002 ;
+    rdfs:comment "Identical Question text to SADR0002 — the log re-deciding the same doubt." ;
+    dkg:source :Art_ADRLog_SadrsLarder ; dkg:locator "SADR0003, Question" ; dkg:confidence dkg:OnArtifact .
+
+:D_SADR0003 a dkg:Decision ;
+    skos:prefLabel "Menu" ;
+    dkg:decisionId "SADR0003" ;
+    dkg:decidedAt "2026-09-09"^^xsd:date ; dkg:status "Adopted" ; dkg:decidedBy "Junker" ;
+    dkg:decidedOption "Menu is used for Menu and Meal plan" ;
+    dkg:consideredOption "Meal plan or Menu as term in Meal planning, Meal preparation, Cooking Assistance" ;   # one cell, not split
+    dkg:sourceFormat "small-log" ;
+    dkg:answers :Q_MealPlanCorresponds_SADR0003 , :Q_MealPlanCorresponds_SADR0002 ;
+    dkg:supersedes :D_SADR0002 ;
+    dkg:mentions :Con_MealPlan , :Con_Menu , :Ctx_MealPlanning , :Ctx_MealPreparation , :Ctx_CookingAssistance ;
+    dkg:source :Art_ADRLog_SadrsLarder ; dkg:locator "SADR0003" ; dkg:confidence dkg:OnArtifact .
+
+:Q_HelpSameTerm_SADR0004 a dkg:Question ;
+    skos:prefLabel "In the glossary 'Help' is the response (provided, contains substitutes/explanations); in the stories 'Help' is also what the Cook asks for. Same term?" ;
+    rdfs:comment "Restates the one-word-two-concepts finding on 'Help' from the context cut / glossary consistency work; wire dkg:proposedSameAs on merge." ;
+    dkg:source :Art_ADRLog_SadrsLarder ; dkg:locator "SADR0004, Question" ; dkg:confidence dkg:OnArtifact .
+
+:D_SADR0004 a dkg:Decision ;
+    skos:prefLabel "Help" ;
+    dkg:decisionId "SADR0004" ;
+    dkg:decidedAt "2026-09-11"^^xsd:date ; dkg:status "Adopted" ; dkg:decidedBy "Junker" ;
+    dkg:decidedOption "Help response / Help request" ;
+    dkg:consideredOption "Help or Help response for given Help; Help request for asking for help" ;   # one cell, not split
+    dkg:sourceFormat "small-log" ;
+    dkg:answers :Q_HelpSameTerm_SADR0004 ;
+    dkg:mentions :Con_HelpRequest , :Con_HelpResponse ;
+    dkg:source :Art_ADRLog_SadrsLarder ; dkg:locator "SADR0004" ; dkg:confidence dkg:OnArtifact .
+
+:Q_GlossaryLegend_SADR0005 a dkg:Question ;
+    skos:prefLabel "What do the glossary's blue, green and grey boxes and the ⊞ icon mean — bounded contexts, or terms added in the 'enhanced' revision?" ;
+    dkg:source :Art_ADRLog_SadrsLarder ; dkg:locator "SADR0005, Question" ; dkg:confidence dkg:OnArtifact .
+
+:D_SADR0005 a dkg:Decision ;
+    skos:prefLabel "Visual Glossary with Legend" ;
+    dkg:decisionId "SADR0005" ;
+    dkg:decidedAt "2026-09-11"^^xsd:date ; dkg:status "Adopted" ; dkg:decidedBy "Junker" ;
+    dkg:decidedOption "Each Visual Glossary needs a legend about the meaning of icons and colors" ;
+    dkg:consideredOption "Global legend" , "local legend" ;
+    dkg:sourceFormat "small-log" ;
+    dkg:answers :Q_GlossaryLegend_SADR0005 ;
+    dkg:source :Art_ADRLog_SadrsLarder ; dkg:locator "SADR0005" ; dkg:confidence dkg:OnArtifact .
+
+:Q_BrainstormLegend_SADR0006 a dkg:Question ;
+    skos:prefLabel "What does the blue sticky colour on the brainstorm mean?" ;
+    dkg:source :Art_ADRLog_SadrsLarder ; dkg:locator "SADR0006, Question" ; dkg:confidence dkg:OnArtifact .
+
+:D_SADR0006 a dkg:Decision ;
+    skos:prefLabel "Brainstorming with Legend" ;
+    dkg:decisionId "SADR0006" ;
+    dkg:decidedAt "2026-09-11"^^xsd:date ; dkg:status "Adopted" ; dkg:decidedBy "Junker" ;
+    dkg:decidedOption "Each Brainstorming result needs a legend about the meaning of icons and colors" ;
+    dkg:consideredOption "Global legend" , "local legend" ;
+    dkg:sourceFormat "small-log" ;
+    dkg:answers :Q_BrainstormLegend_SADR0006 ;
+    dkg:source :Art_ADRLog_SadrsLarder ; dkg:locator "SADR0006" ; dkg:confidence dkg:OnArtifact .
+
+:Q_CapabilityMapLegend_SADR0007 a dkg:Question ;
+    skos:prefLabel "What do the small ▲ on Member management and ▶ beside Planner mean on the capability map?" ;
+    dkg:source :Art_ADRLog_SadrsLarder ; dkg:locator "SADR0007, Question" ; dkg:confidence dkg:OnArtifact .
+
+:D_SADR0007 a dkg:Decision ;
+    skos:prefLabel "Capability Map with Legend" ;
+    dkg:decisionId "SADR0007" ;
+    dkg:decidedAt "2026-09-11"^^xsd:date ; dkg:status "Adopted" ; dkg:decidedBy "Junker" ;
+    dkg:decidedOption "The Capability Map needs a legend" ;
+    dkg:consideredOption "Global legend" , "local legend" ;
+    dkg:sourceFormat "small-log" ;
+    dkg:answers :Q_CapabilityMapLegend_SADR0007 ;
+    dkg:source :Art_ADRLog_SadrsLarder ; dkg:locator "SADR0007" ; dkg:confidence dkg:OnArtifact .
+
+# Note: the three SADR0005–0007 rows do not name a decided option among
+# 'Global legend | local legend'; each records only that a legend is needed.
+# Emitted as written. No small-log row duplicates a full-form ADR.
+
+##############################################################################
+# GROW 2026-12-28 — the 17 ADRs written during the Cook Assistance
+# implementation run (docs/cooking-assistance/adr/: ADR0006–ADR0021, SADR0008),
+# including every later "Addition" section (date and round noted per line).
+# Additive only: nothing above this banner is rewritten except the ontology
+# label/comment. Quality scenarios QS-01…QS-16 (design/quality-scenarios.md)
+# have no class or property in dkg / dkg-adr, so they are named in comments
+# only. Decision → decision references the ADRs make in their "Principles"
+# line ("ADR0001", "ADR0002 (honors option 1)") are dkg:dependsOn edges.
+##############################################################################
+
+# 7. Artifacts ----------------------------------------------------------------
+
+:Art_ADRIndex_CookAssistance a dkg:Artifact ;
+    rdfs:label "docs/cooking-assistance/adr/README.md" ;
+    rdfs:comment "Index of the 17 implementation-run ADRs with the quality scenarios each serves. Claims: 'Each ADR names the principles it honors or overrides and the quality scenarios it serves. None overrides a principle.'" ;
+    dkg:ingestedAt "2026-12-28"^^xsd:date ;
+    dkg:defect "Heading 'Cook Assistance — ADRs from blueprint step 5 (adopted 2026-10-31)', but ADR0020 reads '### Adopted 2026-11-01' and ADR0021 '### Adopted 2026-11-03'." ;
+    dkg:defect "'Each ADR names the principles it honors or overrides': ADR0010 and ADR0016 write 'Principles —'; ADR0016's 2026-11-04 Addition ('Any caller with help:read may list') contradicts AP0008 without naming it, so 'None overrides a principle' does not hold for its text (see :As_ADR0016_overrides_AP0008)." .
+
+:Art_ADR_ADR0006 a dkg:ADRDocument , dkg:Artifact ; rdfs:label "ADR0006-Java21SpringBoot3.md" ;
+    rdfs:comment "Full-form, Larder house shape (Decision / Context / Options considered / Consequences / Principles / Quality scenarios) plus one Addition (increment 1, 2026-11-02). Serves QS-01, QS-02, QS-16." ;
+    dkg:ingestedAt "2026-12-28"^^xsd:date .
+:Art_ADR_ADR0007 a dkg:ADRDocument , dkg:Artifact ; rdfs:label "ADR0007-CookAssistanceAsAMaven.md" ;
+    rdfs:comment "Full-form, no Addition. Serves QS-02." ; dkg:ingestedAt "2026-12-28"^^xsd:date .
+:Art_ADR_ADR0008 a dkg:ADRDocument , dkg:Artifact ; rdfs:label "ADR0008-HexagonalPackageLayoutWithArchitecture.md" ;
+    rdfs:comment "Full-form, two Additions (2026-11-01 reverse check of increment 0; 2026-11-08 step 13 of increment 1). Serves QS-01, QS-02." ; dkg:ingestedAt "2026-12-28"^^xsd:date .
+:Art_ADR_ADR0009 a dkg:ADRDocument , dkg:Artifact ; rdfs:label "ADR0009-PostgresqlSchemaPerModuleSpring.md" ;
+    rdfs:comment "Full-form, two Additions (2026-10-31 step 7; 2026-11-02 skeleton review) and one inline correction (table note → help_request_note, 2026-11-04). Serves QS-01, QS-05, QS-11." ; dkg:ingestedAt "2026-12-28"^^xsd:date .
+:Art_ADR_ADR0010 a dkg:ADRDocument , dkg:Artifact ; rdfs:label "ADR0010-OptimisticLockingWithOneRetry.md" ;
+    rdfs:comment "Full-form, one inline correction (409 CONCURRENT_UPDATE, 2026-11-01). Principles line: '—'. Serves QS-10." ; dkg:ingestedAt "2026-12-28"^^xsd:date .
+:Art_ADR_ADR0011 a dkg:ADRDocument , dkg:Artifact ; rdfs:label "ADR0011-Uuidv7TypedIdsAndAn.md" ;
+    rdfs:comment "Full-form, no Addition. Serves QS-01, QS-09." ; dkg:ingestedAt "2026-12-28"^^xsd:date .
+:Art_ADR_ADR0012 a dkg:ADRDocument , dkg:Artifact ; rdfs:label "ADR0012-JwtResourceServerAndPer.md" ;
+    rdfs:comment "Full-form, three Additions (2026-11-01 security review inc 0; 2026-11-08 security review inc 1, accepted risk SEC-17; 2026-11-27 readiness gate inc 4, answers later question L1). Serves QS-12, QS-13." ; dkg:ingestedAt "2026-12-28"^^xsd:date .
+:Art_ADR_ADR0013 a dkg:ADRDocument , dkg:Artifact ; rdfs:label "ADR0013-AuthorizationScopesResourceChecksActor.md" ;
+    rdfs:comment "Full-form, three Additions (2026-11-09 step 8 inc 2; 2026-11-27 readiness gate inc 4, SEC-18, with a 2026-12-10 M-1 amendment; 2026-12-11 security review inc 4, SEC-26/SEC-27) and one inline narrowing of a consequence. Serves QS-12, QS-13." ; dkg:ingestedAt "2026-12-28"^^xsd:date .
+:Art_ADR_ADR0014 a dkg:ADRDocument , dkg:Artifact ; rdfs:label "ADR0014-GeneratedContractCode.md" ;
+    rdfs:comment "Full-form, two Additions (2026-10-31 step 9 inc 0; 2026-11-12 security review inc 2, QS-15 exception). Serves QS-15." ; dkg:ingestedAt "2026-12-28"^^xsd:date .
+:Art_ADR_ADR0015 a dkg:ADRDocument , dkg:Artifact ; rdfs:label "ADR0015-TransactionalOutboxOrderedRelayIdempotent.md" ;
+    rdfs:comment "Full-form, the most amended ADR: seven Additions (2026-11-01 SEC-04; 2026-11-04 L5; 2026-11-07 A-2; 2026-11-08 N-1/Q-A2; 2026-11-09 INV-15; 2026-12-18 backlog #8; 2026-12-18 backlog #13). Serves QS-04, QS-08, QS-10, QS-14." ; dkg:ingestedAt "2026-12-28"^^xsd:date .
+:Art_ADR_ADR0016 a dkg:ADRDocument , dkg:Artifact ; rdfs:label "ADR0016-QueriesReadTheAggregateTables.md" ;
+    rdfs:comment "Full-form, three Additions (2026-11-01 Fagan D-06; 2026-11-04 L6; 2026-11-08 SEC-14) with one inline 2026-12-12 correction. Principles line: '—'. Serves QS-07, QS-01." ; dkg:ingestedAt "2026-12-28"^^xsd:date .
+:Art_ADR_ADR0017 a dkg:ADRDocument , dkg:Artifact ; rdfs:label "ADR0017-TestInfrastructureFastAndSlow.md" ;
+    rdfs:comment "Full-form, one Addition (2026-12-19 backlog #22). Serves QS-01, QS-04, QS-05." ; dkg:ingestedAt "2026-12-28"^^xsd:date .
+:Art_ADR_ADR0018 a dkg:ADRDocument , dkg:Artifact ; rdfs:label "ADR0018-OneBuildCommandHooksAnd.md" ;
+    rdfs:comment "Full-form, one Addition (2026-12-13 backlog #28). Serves QS-16, QS-15." ; dkg:ingestedAt "2026-12-28"^^xsd:date .
+:Art_ADR_ADR0019 a dkg:ADRDocument , dkg:Artifact ; rdfs:label "ADR0019-SecurityBaselineAndReviewTools.md" ;
+    rdfs:comment "Full-form, two Additions (2026-11-02 security review inc 0; 2026-12-17 backlog #9). Serves QS-12, QS-13." ; dkg:ingestedAt "2026-12-28"^^xsd:date .
+:Art_ADR_ADR0020 a dkg:ADRDocument , dkg:Artifact ; rdfs:label "ADR0020-ObservabilityWithMicrometerTracing.md" ;
+    rdfs:comment "Full-form, answers later question L8; four Additions (2026-11-05 QS-14 metric; 2026-11-08 step 13 inc 1; 2026-11-08 security review inc 1; 2026-12-20 backlog #17). Serves QS-14." ; dkg:ingestedAt "2026-12-28"^^xsd:date .
+:Art_ADR_ADR0021 a dkg:ADRDocument , dkg:Artifact ; rdfs:label "ADR0021-TimeoutSchedulerPollsDueRequests.md" ;
+    rdfs:comment "Full-form, answers later question L4; two Additions (2026-11-08 A-5; 2026-11-25 step 13 inc 3) and a header line 'Superseded in part on 2026-11-25'. Serves QS-09, QS-10." ; dkg:ingestedAt "2026-12-28"^^xsd:date .
+:Art_ADR_SADR0008 a dkg:ADRDocument , dkg:Artifact ; rdfs:label "SADR0008-HelpIsPartOfThe.md" ;
+    rdfs:comment "Carries the small-ADR series ID (SADR) but is a full-form file, and is not a row of SadrsLarder.md. Serves QS-10, QS-01." ; dkg:ingestedAt "2026-12-28"^^xsd:date .
+
+# 8. Domain nodes newly mentioned ------------------------------------------------
+
+:Act_Cook a dkg:Actor ; skos:prefLabel "Cook" ;
+    rdfs:comment "Named as caller and requester in ADR0012 / ADR0013 (role 'cook'). Slugged as the project graph slugs actors so it merges by IRI." ;
+    dkg:source :Art_ADR_ADR0012 , :Art_ADR_ADR0013 ; dkg:locator "Context" ; dkg:confidence dkg:OnArtifact .
+
+# 9. Questions the run's ADRs answer (minted from Context; the step-5 number
+#    or later-question tag of decision-questions.md is in the comment)
+# ------------------------------------------------------------------------------
+
+:Q_StackLanguageFrameworkBuild_ADR0006 a dkg:Question ;
+    skos:prefLabel "Which language, framework and build tool does Cook Assistance (and the Larder modules after it) use?" ;
+    rdfs:comment "decision-questions.md step 5 #1." ;
+    dkg:source :Art_ADR_ADR0006 ; dkg:locator "Context" ; dkg:confidence dkg:Implied .
+:Q_ModuleHosting_ADR0007 a dkg:Question ;
+    skos:prefLabel "How does the Cook Assistance module live in the Larder monolith when no Larder codebase exists yet?" ;
+    rdfs:comment "decision-questions.md step 5 #2. Follows from :Q_DeploymentShape_ADR0001 (answered by ADR0001); not the same doubt." ;
+    dkg:source :Art_ADR_ADR0007 ; dkg:locator "Context" ; dkg:confidence dkg:Implied .
+:Q_PackageLayout_ADR0008 a dkg:Question ;
+    skos:prefLabel "Which package layout keeps the domain framework-free, and how is it enforced?" ;
+    rdfs:comment "decision-questions.md step 5 #3." ;
+    dkg:source :Art_ADR_ADR0008 ; dkg:locator "Context" ; dkg:confidence dkg:Implied .
+:Q_PersistenceStyle_ADR0009 a dkg:Question ;
+    skos:prefLabel "Which persistence style, database, data access and migration tool store the Help Request aggregate?" ;
+    rdfs:comment "decision-questions.md step 5 #4. Refines, does not restate, :Q_DatabaseArrangement_ADR0002." ;
+    dkg:source :Art_ADR_ADR0009 ; dkg:locator "Context" ; dkg:confidence dkg:Implied .
+:Q_Concurrency_ADR0010 a dkg:Question ;
+    skos:prefLabel "How is the Help Request aggregate protected when the Community and the Grandma Avatar answer the same request at the same time?" ;
+    rdfs:comment "decision-questions.md step 5 #5; QS-10." ;
+    dkg:source :Art_ADR_ADR0010 ; dkg:locator "Context" ; dkg:confidence dkg:Implied .
+:Q_IdAndTimeSource_ADR0011 a dkg:Question ;
+    skos:prefLabel "Where do identifiers and the current time come from, so deadlines are testable and IDs exist before the outbox row?" ;
+    rdfs:comment "decision-questions.md step 5 #6." ;
+    dkg:source :Art_ADR_ADR0011 ; dkg:locator "Context" ; dkg:confidence dkg:Implied .
+:Q_Authentication_ADR0012 a dkg:Question ;
+    skos:prefLabel "How are callers through the AppShell and the Grandma Avatar through the broker authenticated, and how does the identity reach the application?" ;
+    rdfs:comment "decision-questions.md step 5 #7." ;
+    dkg:source :Art_ADR_ADR0012 ; dkg:locator "Context" ; dkg:confidence dkg:Implied .
+:Q_PremiumStatusSource_ADR0012 a dkg:Question ;
+    skos:prefLabel "Where does Cook Assistance get a Cook's premium status for INV-28 — token claim, local replica from events, or a synchronous call?" ;
+    rdfs:comment "decision-questions.md later question L1 (options 'token claim · local replica from events (AP0002) · sync call'). Answered by ADR0012's 2026-11-27 Addition; its second half (premium ending while a request is open, INV-28 R3.E3) is explicitly left open." ;
+    dkg:mentions :Ctx_CookProfile ;
+    dkg:source :Art_ADR_ADR0012 ; dkg:locator "Addition 2026-11-27" ; dkg:confidence dkg:OnArtifact .
+:Q_Authorization_ADR0013 a dkg:Question ;
+    skos:prefLabel "Which board actor may issue which command, and where does each access rule live?" ;
+    rdfs:comment "decision-questions.md step 5 #8." ;
+    dkg:source :Art_ADR_ADR0013 ; dkg:locator "Context" ; dkg:confidence dkg:Implied .
+:Q_ListAccess_ADR0016 a dkg:Question ;
+    skos:prefLabel "Who may list help requests and helps — any caller with help:read, or only those who may read each request?" ;
+    rdfs:comment "Raised by ADR0016's L6 Addition (2026-11-04: 'The privacy of listing another Cook's requests is a question for the security review'); answered there one way and in ADR0013's SEC-18 Addition (2026-11-27) the other way. Both ADRs Adopted." ;
+    dkg:source :Art_ADR_ADR0016 , :Art_ADR_ADR0013 ; dkg:locator "ADR0016 Addition 2026-11-04; ADR0013 Addition 2026-11-27" ; dkg:confidence dkg:OnArtifact .
+:Q_CodeGenerators_ADR0014 a dkg:Question ;
+    skos:prefLabel "How do the inbound and messaging layers stay in step with the approved OpenAPI and AsyncAPI specs?" ;
+    rdfs:comment "decision-questions.md step 5 #9; QS-15." ;
+    dkg:source :Art_ADR_ADR0014 ; dkg:locator "Context" ; dkg:confidence dkg:Implied .
+:Q_OutboxDelivery_ADR0015 a dkg:Question ;
+    skos:prefLabel "How are Cook Assistance's events published and Grandma Avatar answers consumed so that no event is lost while the broker is down and nothing is processed twice?" ;
+    rdfs:comment "decision-questions.md step 5 #10; QS-04, QS-08. The delivery mechanism under ADR0003's choice of asynchronous RabbitMQ; not a restatement of :Q_AssistanceBordersCommunication_ADR0003." ;
+    dkg:source :Art_ADR_ADR0015 ; dkg:locator "Context" ; dkg:confidence dkg:Implied .
+:Q_RetryDlqReplay_ADR0015 a dkg:Question ;
+    skos:prefLabel "Beyond the skeleton defaults: how does the relay retry, what is dead-lettered, and how is a dead letter replayed?" ;
+    rdfs:comment "decision-questions.md later question L5. Answered by ADR0015's 2026-11-04 Addition; a replay tool stays on the planned list." ;
+    dkg:source :Art_ADR_ADR0015 ; dkg:locator "Addition 2026-11-04 (L5)" ; dkg:confidence dkg:OnArtifact .
+:Q_QuerySide_ADR0016 a dkg:Question ;
+    skos:prefLabel "Where do queries read from, so a requester sees their own change (read-your-writes)?" ;
+    rdfs:comment "decision-questions.md step 5 #11; QS-07." ;
+    dkg:source :Art_ADR_ADR0016 ; dkg:locator "Context" ; dkg:confidence dkg:Implied .
+:Q_PagingProjections_ADR0016 a dkg:Question ;
+    skos:prefLabel "How are list GETs paged (cursor encoding), and do previousNotes and the provider lists need projections?" ;
+    rdfs:comment "decision-questions.md later question L6. Answered by ADR0016's 2026-11-04 Addition (no projections; keyset paging)." ;
+    dkg:source :Art_ADR_ADR0016 ; dkg:locator "Addition 2026-11-04 (L6)" ; dkg:confidence dkg:OnArtifact .
+:Q_TestInfrastructure_ADR0017 a dkg:Question ;
+    skos:prefLabel "Which test infrastructure splits a fast and a slow suite and runs on real PostgreSQL and RabbitMQ?" ;
+    rdfs:comment "decision-questions.md step 5 #12." ;
+    dkg:source :Art_ADR_ADR0017 ; dkg:locator "Context" ; dkg:confidence dkg:Implied .
+:Q_BuildHooksCI_ADR0018 a dkg:Question ;
+    skos:prefLabel "Which one command builds and checks everything, and which hooks and CI run it?" ;
+    rdfs:comment "decision-questions.md step 5 #13; QS-16." ;
+    dkg:source :Art_ADR_ADR0018 ; dkg:locator "Context" ; dkg:confidence dkg:Implied .
+:Q_SecurityBaseline_ADR0019 a dkg:Question ;
+    skos:prefLabel "Which security baseline and which review tools does the module have from the first security review on?" ;
+    rdfs:comment "decision-questions.md step 5 #14; QS-12." ;
+    dkg:source :Art_ADR_ADR0019 ; dkg:locator "Context" ; dkg:confidence dkg:Implied .
+:Q_ObservabilityStack_ADR0020 a dkg:Question ;
+    skos:prefLabel "Which observability stack gives a correlation id on every log line, HTTP ↔ message, and an alert on outbox backlog?" ;
+    rdfs:comment "decision-questions.md later question L8; QS-14." ;
+    dkg:source :Art_ADR_ADR0020 ; dkg:locator "Context" ; dkg:confidence dkg:OnArtifact .
+:Q_TimeoutScheduler_ADR0021 a dkg:Question ;
+    skos:prefLabel "How are help requests timed out by the clock — at most 30 s late and exactly once per deadline, also with 2 instances?" ;
+    rdfs:comment "decision-questions.md later question L4; QS-09." ;
+    dkg:source :Art_ADR_ADR0021 ; dkg:locator "Context" ; dkg:confidence dkg:OnArtifact .
+:Q_HelpAggregateBoundary_SADR0008 a dkg:Question ;
+    skos:prefLabel "Is Help an aggregate of its own (the glossary model) or an entity inside the Help Request aggregate?" ;
+    rdfs:comment "decision-questions.md step 5 #15 ('Record D1'; D1 from blueprint step 2). Not the naming doubt :Q_HelpSameTerm_SADR0004 settled; SADR0008 amends that decision's model." ;
+    dkg:mentions :Con_HelpRequest , :Con_HelpResponse ;
+    dkg:source :Art_ADR_SADR0008 ; dkg:locator "Context" ; dkg:confidence dkg:Implied .
+
+# 10. Decisions — implementation-run ADRs ---------------------------------------
+
+:D_ADR0006 a dkg:Decision ;
+    skos:prefLabel "Java 21, Spring Boot 3.5 and Maven" ;
+    dkg:decisionId "ADR0006" ;
+    dkg:status "Adopted" ; dkg:decidedAt "2026-10-31"^^xsd:date ; dkg:decidedBy "Annegret Junker, Architect" ;
+    dkg:decidedOption "We will implement Cook Assistance in Java 21 with Spring Boot 3.5, built with Maven." ;
+    dkg:rationale "Steps 6–12 of the implementation blueprint need one stack. EXACT Coding ships a stack profile for Java + JUnit 5 + Maven. Larder is a monolith (ADR0001), so this choice is the default for the modules that follow." ;
+    dkg:consideredOption "Java 21 + Spring Boot 3.5 + Maven" , "TypeScript + NestJS + Vitest" , "Kotlin + Spring Boot + Gradle" ;
+    dkg:consequence "Every Larder module uses this stack unless a later ADR says otherwise" ,
+                    "Error Prone and Spotless are available for the hooks" ,
+                    "Addition 2026-11-02 (increment 1, before step 6): Spring Boot 4.1 (Spring Framework 7, Spring Security 7.1, Spring AMQP 4.1, Tomcat 11) replaces 3.5 — the CVE fixes exist only on the 7.x lines" ,
+                    "Addition 2026-11-02: Jackson 2 stays for now (spring-boot-jackson2, generator useSpringBoot4 without useJackson3)" ,
+                    "Addition 2026-11-02: test stack JUnit 6, Testcontainers 2, Cucumber 8, jqwik 1.10, ArchUnit 1.5" ,
+                    "Addition 2026-11-02: DPoP is off by default in Spring Security 7.1; the API stays bearer only (ADR0012)" ;
+    dkg:sourceFormat "full-form" ;
+    rdfs:comment "Title and Decision line still say Spring Boot 3.5; the 2026-11-02 Addition replaces it with 4.1 (README title: '(4.1 since increment 1)'). Serves QS-01, QS-02, QS-16." ;
+    dkg:defect "Principles line reads 'AP0001, AP0003, AP0005' — 'AP0005' names two principles in LarderArchitecturalPrinciples.md (Automatic Testing, Micro-UIs). Read as Automatic Testing from the content (EXACT/TDD stack profile)." ;
+    dkg:cites :Prin_AP0001_MonolithBeforeMicroservices , :Prin_AP0003_UsingDDD , :Prin_AP0005a_AutomaticTesting ;
+    dkg:honors :Prin_AP0001_MonolithBeforeMicroservices , :Prin_AP0003_UsingDDD , :Prin_AP0005a_AutomaticTesting ;
+    dkg:dependsOn :D_ADR0001 ;
+    dkg:answers :Q_StackLanguageFrameworkBuild_ADR0006 ;
+    dkg:mentions :Ctx_CookingAssistance ;
+    dkg:source :Art_ADR_ADR0006 ; dkg:locator "ADR0006" ; dkg:confidence dkg:OnArtifact .
+
+:As_ADR0006_honors_AP0001 a dkg:Assertion ;
+    rdf:subject :D_ADR0006 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0001_MonolithBeforeMicroservices ;
+    dkg:citedBy "explicit" ;
+    rdfs:comment "Principles: 'AP0001'. Context: 'Larder is a monolith (ADR0001), so this choice is the default for the modules that follow'; option text: 'Spring Modulith and ArchUnit verify module boundaries'." ;
+    dkg:source :Art_ADR_ADR0006 ; dkg:confidence dkg:OnArtifact .
+:As_ADR0006_honors_AP0003 a dkg:Assertion ;
+    rdf:subject :D_ADR0006 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0003_UsingDDD ;
+    dkg:citedBy "explicit" ;
+    rdfs:comment "Principles: 'AP0003'. The only DDD-relevant content is the module-boundary tooling ('Spring Modulith and ArchUnit verify module boundaries'); the TypeScript option loses on 'weaker module-boundary tooling'." ;
+    dkg:source :Art_ADR_ADR0006 ; dkg:confidence dkg:OnArtifact .
+:As_ADR0006_honors_AP0005a a dkg:Assertion ;
+    rdf:subject :D_ADR0006 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0005a_AutomaticTesting ;
+    dkg:citedBy "explicit" ;
+    rdfs:comment "Principles: 'AP0005' (ambiguous ID, see defect). 'EXACT Coding ships a stack profile for Java + JUnit 5 + Maven' — the stack is chosen for the test-first method AP0005 Automatic Testing implies." ;
+    dkg:source :Art_ADR_ADR0006 ; dkg:confidence dkg:OnArtifact .
+
+:D_ADR0007 a dkg:Decision ;
+    skos:prefLabel "Cook Assistance as a Maven module of the Larder monolith" ;
+    dkg:decisionId "ADR0007" ;
+    dkg:status "Adopted" ; dkg:decidedAt "2026-10-31"^^xsd:date ; dkg:decidedBy "Annegret Junker, Architect" ;
+    dkg:decidedOption "We will build Cook Assistance as the Maven module `cooking-assistance`, hosted by a thin Spring Boot application `larder-app`." ;
+    dkg:rationale "ADR0001 makes the Bounded Contexts modules of one monolith. No Larder codebase exists yet." ;
+    dkg:consideredOption "Maven multi-module: `cooking-assistance` + `larder-app`" , "Standalone application, merged later" ;
+    dkg:consequence "`larder-app` holds only configuration and the composition root" ,
+                    "The module exposes its REST API under `/cooking-assistance`" ;
+    dkg:sourceFormat "full-form" ;
+    rdfs:comment "Reads ADR0001 as a modular monolith ('the Bounded Contexts modules of one monolith') — the reading the ADR0001 defect note took. Serves QS-02. The module exposes a REST API and no micro-UI; see the report on AP0005 Micro-UIs (not engaged — the run is backend only)." ;
+    dkg:cites :Prin_AP0001_MonolithBeforeMicroservices ;
+    dkg:honors :Prin_AP0001_MonolithBeforeMicroservices ;
+    dkg:dependsOn :D_ADR0001 ;
+    dkg:answers :Q_ModuleHosting_ADR0007 ;
+    dkg:mentions :Ctx_CookingAssistance ;
+    dkg:source :Art_ADR_ADR0007 ; dkg:locator "ADR0007" ; dkg:confidence dkg:OnArtifact .
+
+:As_ADR0007_honors_AP0001 a dkg:Assertion ;
+    rdf:subject :D_ADR0007 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0001_MonolithBeforeMicroservices ;
+    dkg:citedBy "explicit" ;
+    rdfs:comment "Principles: 'AP0001 (honors), ADR0001'; the standalone option 'contradicts ADR0001 and AP0001 until merged'." ;
+    dkg:source :Art_ADR_ADR0007 ; dkg:confidence dkg:OnArtifact .
+
+:D_ADR0008 a dkg:Decision ;
+    skos:prefLabel "Hexagonal package layout with architecture tests" ;
+    dkg:decisionId "ADR0008" ;
+    dkg:status "Adopted" ; dkg:decidedAt "2026-10-31"^^xsd:date ; dkg:decidedBy "Annegret Junker, Architect" ;
+    dkg:decidedOption "We will structure the module hexagonally (`domain`, `application`, `adapter.in.rest`, `adapter.in.messaging`, `adapter.out.persistence`, `adapter.out.messaging`) and enforce it with ArchUnit." ;
+    dkg:rationale "QS-02 requires a framework-free domain. AP0003 asks for DDD." ;
+    dkg:consideredOption "Hexagonal + ArchUnit rules" , "Layered" ;
+    dkg:consequence "The rule test fails the build on a violation" ,
+                    "Addition 2026-11-01 (reverse check, increment 0): domain in sub-package domain.helprequest (one package per aggregate); adapter.config, adapter.messaging and adapter.out.id added; ArchUnit treats all of them as adapters" ,
+                    "Addition 2026-11-08 (step 13, increment 1): adapter.in.scheduling holds the time-out poller (ADR0021), an inbound adapter driven by the clock" ;
+    dkg:sourceFormat "full-form" ;
+    rdfs:comment "Serves QS-01, QS-02." ;
+    dkg:cites :Prin_AP0003_UsingDDD ;
+    dkg:honors :Prin_AP0003_UsingDDD ;
+    dkg:answers :Q_PackageLayout_ADR0008 ;
+    dkg:mentions :Ctx_CookingAssistance , :Con_HelpRequest ;
+    dkg:source :Art_ADR_ADR0008 ; dkg:locator "ADR0008" ; dkg:confidence dkg:OnArtifact .
+
+:As_ADR0008_honors_AP0003 a dkg:Assertion ;
+    rdf:subject :D_ADR0008 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0003_UsingDDD ;
+    dkg:citedBy "explicit" ;
+    rdfs:comment "Context: 'AP0003 asks for DDD'; Principles: 'AP0003'. The domain imports nothing from Spring, JDBC or AMQP; one package per aggregate (Addition 2026-11-01)." ;
+    dkg:source :Art_ADR_ADR0008 ; dkg:confidence dkg:OnArtifact .
+
+:D_ADR0009 a dkg:Decision ;
+    skos:prefLabel "PostgreSQL schema per module, Spring Data JDBC, Flyway" ;
+    dkg:decisionId "ADR0009" ;
+    dkg:status "Adopted" ; dkg:decidedAt "2026-10-31"^^xsd:date ; dkg:decidedBy "Annegret Junker, Architect" ;
+    dkg:decidedOption "We will store the Help Request aggregate state-stored in PostgreSQL 16, schema `cooking_assistance` with its own database user, accessed with Spring Data JDBC and migrated with Flyway." ;
+    dkg:rationale "ADR0002 settles one database instance with a schema and user per Bounded Context. D1 makes Help Request with its Helps one aggregate, which maps to one root table with child tables." ;
+    dkg:consideredOption "State-stored tables + Spring Data JDBC" , "State-stored tables + JPA/Hibernate" , "Event store" ;
+    dkg:consequence "Tables: help_request, help, asked_provider, help_request_note, outbox, processed_message (note → help_request_note corrected V3, 2026-11-04)" ,
+                    "Migrations are additive (expand / contract)" ,
+                    "Addition 2026-10-31 (step 7, increment 0): a Help's answer is stored as jsonb under the AsyncAPI field names; stored answers and outbox payloads follow one JSON rule set; the connection works in schema cooking_assistance" ,
+                    "Addition 2026-11-02 (skeleton review, increment 0): database identity from LARDER_DB_URL / LARDER_DB_USERNAME / LARDER_DB_PASSWORD, the host refuses to start without them; the DBA creates the module's role and schema, the role may not create anything in public (DatabasePermissionsIT)" ;
+    dkg:sourceFormat "full-form" ;
+    rdfs:comment "Principles: 'ADR0002 (honors option 1), AP0001'. Settles the reading the ADR0002 defect note had to guess: ADR0002's 'one database instance' is option 1, a schema and user per Bounded Context. Serves QS-01, QS-05, QS-11." ;
+    dkg:cites :Prin_AP0001_MonolithBeforeMicroservices ;
+    dkg:honors :Prin_AP0001_MonolithBeforeMicroservices , :Prin_AP0003_UsingDDD ;
+    dkg:dependsOn :D_ADR0002 , :D_SADR0008 ;
+    dkg:answers :Q_PersistenceStyle_ADR0009 ;
+    dkg:mentions :Ctx_CookingAssistance , :Con_HelpRequest , :Con_HelpResponse ;
+    dkg:source :Art_ADR_ADR0009 ; dkg:locator "ADR0009" ; dkg:confidence dkg:OnArtifact .
+
+:As_ADR0009_honors_AP0001 a dkg:Assertion ;
+    rdf:subject :D_ADR0009 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0001_MonolithBeforeMicroservices ;
+    dkg:citedBy "explicit" ;
+    rdfs:comment "Principles: 'ADR0002 (honors option 1), AP0001'. A schema and role per module inside the monolith's one instance keeps the module cut-able later ('the role may not create anything in public')." ;
+    dkg:source :Art_ADR_ADR0009 ; dkg:confidence dkg:OnArtifact .
+:As_ADR0009_honors_AP0003 a dkg:Assertion ;
+    rdf:subject :D_ADR0009 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0003_UsingDDD ;
+    dkg:citedBy "incidental" ;
+    rdfs:comment "Spring Data JDBC wins as 'aggregate-oriented: loads and saves the whole aggregate'; JPA loses because 'lazy loading and dirty checking blur aggregate boundaries'. Reasons from the aggregate boundary without naming AP0003." ;
+    dkg:source :Art_ADR_ADR0009 ; dkg:confidence dkg:Implied .
+
+:D_ADR0010 a dkg:Decision ;
+    skos:prefLabel "Optimistic locking with one retry" ;
+    dkg:decisionId "ADR0010" ;
+    dkg:status "Adopted" ; dkg:decidedAt "2026-10-31"^^xsd:date ; dkg:decidedBy "Annegret Junker, Architect" ;
+    dkg:decidedOption "We will protect the Help Request aggregate with optimistic locking (`version` column); the application service retries a conflicting command once." ;
+    dkg:rationale "QS-10: the Community and the Grandma Avatar may answer the same request at the same time; no answer may be lost." ;
+    dkg:consideredOption "Optimistic lock + one retry" , "Pessimistic lock" ;
+    dkg:consequence "A second conflict answers 409 CONCURRENT_UPDATE (REST) or redelivers (messaging) (corrected 2026-11-01, reverse check of increment 0)" ;
+    dkg:sourceFormat "full-form" ;
+    rdfs:comment "Principles line: '—'. Engages no principle by content either (a concurrency-control choice inside one aggregate). Serves QS-10." ;
+    dkg:answers :Q_Concurrency_ADR0010 ;
+    dkg:mentions :Con_HelpRequest , :Act_Community , :Act_GrandmaAvatar ;
+    dkg:source :Art_ADR_ADR0010 ; dkg:locator "ADR0010" ; dkg:confidence dkg:OnArtifact .
+
+:D_ADR0011 a dkg:Decision ;
+    skos:prefLabel "UUIDv7 typed IDs and an injected clock" ;
+    dkg:decisionId "ADR0011" ;
+    dkg:status "Adopted" ; dkg:decidedAt "2026-10-31"^^xsd:date ; dkg:decidedBy "Annegret Junker, Architect" ;
+    dkg:decidedOption "We will generate UUIDv7 identifiers in the application, wrap them in typed IDs in the domain, inject `java.time.Clock`, and store times as UTC `timestamptz`." ;
+    dkg:rationale "Deadlines (12 h, 24 h, 15/5 min, 48 h) must be testable without waiting. IDs must exist before the outbox row is written." ;
+    dkg:consideredOption "UUIDv7 in the application + Clock" , "Database-generated IDs" ;
+    dkg:consequence "Tests use a fixed or stepping clock" ;
+    dkg:sourceFormat "full-form" ;
+    rdfs:comment "Serves QS-01, QS-09." ;
+    dkg:defect "Principles line reads 'AP0005' — an ID two principles share. Read as Automatic Testing from the content ('testable without waiting')." ;
+    dkg:cites :Prin_AP0005a_AutomaticTesting ;
+    dkg:honors :Prin_AP0005a_AutomaticTesting ;
+    dkg:answers :Q_IdAndTimeSource_ADR0011 ;
+    dkg:source :Art_ADR_ADR0011 ; dkg:locator "ADR0011" ; dkg:confidence dkg:OnArtifact .
+
+:As_ADR0011_honors_AP0005a a dkg:Assertion ;
+    rdf:subject :D_ADR0011 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0005a_AutomaticTesting ;
+    dkg:citedBy "explicit" ;
+    rdfs:comment "Principles: 'AP0005'. 'Deadlines … must be testable without waiting'; 'Tests use a fixed or stepping clock'." ;
+    dkg:source :Art_ADR_ADR0011 ; dkg:confidence dkg:OnArtifact .
+
+:D_ADR0012 a dkg:Decision ;
+    skos:prefLabel "JWT resource server and per-module broker user" ;
+    dkg:decisionId "ADR0012" ;
+    dkg:status "Adopted" ; dkg:decidedAt "2026-10-31"^^xsd:date ; dkg:decidedBy "Annegret Junker, Architect" ;
+    dkg:decidedOption "We will validate OAuth 2.0 bearer JWTs in the module (issuer `https://larder.org`, audience `cooking-assistance`, keys from JWKS, 60 s clock skew), connect to RabbitMQ with the module's own user limited to writing the `cooking-assistance` exchange and reading its own queues, and hand the identity to the application as an `Actor` value (id, roles, premium)." ;
+    dkg:rationale "Callers are cooks, chefs and community members through the AppShell (ADR0005), plus the Grandma Avatar through the broker. The OpenAPI and AsyncAPI security schemes (step 4) match this decision." ;
+    dkg:consideredOption "Service validates JWTs" , "Gateway validates, module trusts a header" ;
+    dkg:consequence "No framework security type reaches the domain" ,
+                    "Broker credentials come from the environment" ,
+                    "Addition 2026-11-01 (security review, increment 0): every token expires (SEC-03); the module declares only what it owns (SEC-04) — broker configure/write limited to the cooking-assistance exchange and queues, read adds binding to the grandma-avatar exchange, which its owner declares; HEAD needs help:read (SEC-02)" ,
+                    "Addition 2026-11-08 (security review, increment 1): accepted risk — no maximum token lifetime in this module (SEC-17, low); owner of the risk: Annegret Junker" ,
+                    "Addition 2026-11-27 (readiness gate, increment 4; answers L1): the claim premium (boolean) is the source of premium status for INV-28 — a MENU_PROPOSAL needs premium: true, otherwise 422 NOT_PREMIUM; premium ending while a request is open (INV-28 R3.E3) is not decided here — no Cook Profile → Cooking Assistance contract exists yet" ;
+    dkg:sourceFormat "full-form" ;
+    rdfs:comment "Builds on ADR0005's AppShell although the run is backend only. Serves QS-12, QS-13. The L1 choice (token claim) avoids both alternatives that would engage AP0002 (a synchronous call to Cook Profile, or a local replica from events); the ADR does not say so — silent on AP0002." ;
+    dkg:cites :Prin_AP0008_FineGrainedAccessRights ;
+    dkg:honors :Prin_AP0008_FineGrainedAccessRights ;
+    dkg:dependsOn :D_ADR0005 ;
+    dkg:answers :Q_Authentication_ADR0012 , :Q_PremiumStatusSource_ADR0012 ;
+    dkg:mentions :Ctx_CookingAssistance , :Ctx_CookProfile , :Con_AppShell , :Act_Cook , :Act_Chef , :Act_Community , :Act_GrandmaAvatar ;
+    dkg:source :Art_ADR_ADR0012 ; dkg:locator "ADR0012" ; dkg:confidence dkg:OnArtifact .
+
+:As_ADR0012_honors_AP0008 a dkg:Assertion ;
+    rdf:subject :D_ADR0012 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0008_FineGrainedAccessRights ;
+    dkg:citedBy "explicit" ;
+    rdfs:comment "Principles: 'AP0008 (honors)'. Validation in the module ('defense in depth; no trusted header'); identity handed on as an Actor with roles and premium, the input every fine-grained rule of ADR0013 needs." ;
+    dkg:source :Art_ADR_ADR0012 ; dkg:confidence dkg:OnArtifact .
+
+:D_ADR0013 a dkg:Decision ;
+    skos:prefLabel "Authorization: scopes, resource checks, actor invariants" ;
+    dkg:decisionId "ADR0013" ;
+    dkg:status "Adopted" ; dkg:decidedAt "2026-10-31"^^xsd:date ; dkg:decidedBy "Annegret Junker, Architect" ;
+    dkg:decidedOption "We will check scopes (`help:read`, `help:write`) at the inbound adapter, resource rules in the application service (only the requester cancels, accepts or rejects; the caller's provider type must be asked; a chef's help is visible to the requester only), and actor rules as domain invariants (INV-36: a cook never answers their own request). Roles `cook`, `chef` and `community` and the premium flag come from token claims (premium source revisited in L1). Access is denied by default." ;
+    dkg:rationale "AP0008 requires fine-grained access. The board names Cook, Chef, Community and Grandma Avatar as actors." ;
+    dkg:consideredOption "Scopes + application checks + invariants" , "External policy engine (OPA)" ;
+    dkg:consequence "403 for a known resource the caller may not act on; 404 for an unknown id (narrowed by SEC-26, Addition 2026-12-11)" ,
+                    "Step 14 tests each rule with an abuse case" ,
+                    "Addition 2026-11-09 (step 8, increment 2): 'the caller's provider type must be asked' is enforced in the aggregate (ProviderNotAsked, INV-01); the application service checks the caller may answer as that provider type before loading" ,
+                    "Addition 2026-11-27 (readiness gate, increment 4, SEC-18): a help request is read only by its requester and by the providers it asks; any other reader gets 404 NOT_FOUND; the lists (listHelpRequests, listHelps, listHelpsOfHelpRequest) are filtered the same way; previousNotes only from earlier requests the reader may read (2026-12-10, M-1)" ,
+                    "Addition 2026-12-11 (security review, increment 4, SEC-26/SEC-27): a write on a request the caller may not read answers 404 NOT_FOUND, replacing the 403 for such callers; logged once at WARN 'Refused: 404 NOT_READABLE' without id or text" ;
+    dkg:sourceFormat "full-form" ;
+    rdfs:comment "Serves QS-12, QS-13. Its SEC-18 Addition reverses ADR0016's L6 Addition on list access without naming ADR0016 (see :Q_ListAccess_ADR0016)." ;
+    dkg:cites :Prin_AP0008_FineGrainedAccessRights ;
+    dkg:honors :Prin_AP0008_FineGrainedAccessRights , :Prin_AP0003_UsingDDD ;
+    dkg:answers :Q_Authorization_ADR0013 , :Q_ListAccess_ADR0016 ;
+    dkg:mentions :Ctx_CookingAssistance , :Con_HelpRequest , :Con_HelpResponse , :Act_Cook , :Act_Chef , :Act_Community , :Act_GrandmaAvatar ;
+    dkg:source :Art_ADR_ADR0013 ; dkg:locator "ADR0013" ; dkg:confidence dkg:OnArtifact .
+
+:As_ADR0013_honors_AP0008 a dkg:Assertion ;
+    rdf:subject :D_ADR0013 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0008_FineGrainedAccessRights ;
+    dkg:citedBy "explicit" ;
+    rdfs:comment "Context: 'AP0008 requires fine-grained access'; Principles: 'AP0008 (honors)'. Per-resource rules, deny by default; the SEC-18 Addition names the personal-data reason ('personal data by nature'), AP0008's own rationale." ;
+    dkg:source :Art_ADR_ADR0013 ; dkg:confidence dkg:OnArtifact .
+:As_ADR0013_honors_AP0003 a dkg:Assertion ;
+    rdf:subject :D_ADR0013 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0003_UsingDDD ;
+    dkg:citedBy "incidental" ;
+    rdfs:comment "'actor rules as domain invariants'; option text 'each rule lives where its data is'; Addition 2026-11-09: 'it depends on the request's state, and the aggregate holds it'. AP0003 not named." ;
+    dkg:source :Art_ADR_ADR0013 ; dkg:confidence dkg:Implied .
+
+:D_ADR0014 a dkg:Decision ;
+    skos:prefLabel "Generated contract code" ;
+    dkg:decisionId "ADR0014" ;
+    dkg:status "Adopted" ; dkg:decidedAt "2026-10-31"^^xsd:date ; dkg:decidedBy "Annegret Junker, Architect" ;
+    dkg:decidedOption "We will generate the REST interfaces and DTOs with `openapi-generator-maven-plugin` 7.x (generator `spring`, `interfaceOnly`, `useSpringBoot3`) and the message models with AsyncAPI Modelina via the AsyncAPI CLI (Java records), both pinned, into `target/generated-sources`. Generated code is never edited." ;
+    dkg:rationale "The approved specs (step 4) are the contract; drift must fail the build." ;
+    dkg:consideredOption "Generate from specs" , "Hand-written DTOs" ;
+    dkg:consequence "Versions are pinned in the POM; the generator run is part of `./mvnw verify`" ,
+                    "Addition 2026-10-31 (step 9, increment 0): openapi-generator 7.26.0 with interfaceOnly, useSpringBoot3, useTags, skipDefaultInterface, useBeanValidation, openApiNullable=false, hideGenerationTimestamp; Modelina 5.10.1 through its library API, not the AsyncAPI CLI (which cannot emit records); AsyncAPI declared 3.0.0; unbuilt operations answer 501" ,
+                    "Addition 2026-11-12 (security review, increment 2): a security fix may narrow a request bound in a non-major version while the API has no external client; the QS-15 gate gets a named exception in tools/contract/oasdiff-err-ignore.txt (SEC-20)" ;
+    dkg:sourceFormat "full-form" ;
+    rdfs:comment "Serves QS-15. The 2026-10-31 Addition itself corrects the Decision line ('not the AsyncAPI CLI')." ;
+    dkg:defect "Decision line and the 2026-10-31 Addition say generator option 'useSpringBoot3'; ADR0006's Addition of 2026-11-02 says 'generator `useSpringBoot4` without `useJackson3`'. ADR0014 was not amended (the module POM sets useSpringBoot4)." ;
+    dkg:defect "Principles line reads 'AP0005' — an ID two principles share. Read as Automatic Testing ('spec drift becomes a compile error')." ;
+    dkg:cites :Prin_AP0005a_AutomaticTesting ;
+    dkg:honors :Prin_AP0005a_AutomaticTesting ;
+    dkg:answers :Q_CodeGenerators_ADR0014 ;
+    dkg:source :Art_ADR_ADR0014 ; dkg:locator "ADR0014" ; dkg:confidence dkg:OnArtifact .
+
+:As_ADR0014_honors_AP0005a a dkg:Assertion ;
+    rdf:subject :D_ADR0014 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0005a_AutomaticTesting ;
+    dkg:citedBy "explicit" ;
+    rdfs:comment "Principles: 'AP0005'. 'spec drift becomes a compile error'; hand-written DTOs lose because 'drift goes unnoticed' — a check made automatic instead of manual." ;
+    dkg:source :Art_ADR_ADR0014 ; dkg:confidence dkg:OnArtifact .
+
+:D_ADR0015 a dkg:Decision ;
+    skos:prefLabel "Transactional outbox, ordered relay, idempotent consumer" ;
+    dkg:decisionId "ADR0015" ;
+    dkg:status "Adopted" ; dkg:decidedAt "2026-10-31"^^xsd:date ; dkg:decidedBy "Annegret Junker, Architect" ;
+    dkg:decidedOption "We will publish with Spring AMQP through a transactional outbox: events are written in the aggregate's transaction; a relay per instance claims rows with `FOR UPDATE SKIP LOCKED`, publishes in order per help request with publisher confirms and exponential backoff (1 s → 60 s). Consumers record `messageId` in `processed_message` in the same transaction, acknowledge manually, and dead-letter to `cooking-assistance.dlq` after 5 deliveries." ;
+    dkg:rationale "QS-04: no event is lost while the broker is down. QS-08: ≤ 5 s to the broker. The skeleton publishes `HelpRequestCreated` and `HelpProvided` and consumes `GrandmaHelpProvided`." ;
+    dkg:consideredOption "Own outbox + relay" , "Spring Modulith event publication registry" , "Publish after commit" ;
+    dkg:consequence "Outbox backlog and age are exposed as metrics (QS-14)" ,
+                    "Replay from the DLQ is decided in L5" ,
+                    "Addition 2026-11-01 (security review, increment 0): dead letters go through the module's own exchange cooking-assistance.dlx, not the default exchange (SEC-04)" ,
+                    "Addition 2026-11-04 (L5, step 10, increment 1): the relay never dead-letters for broker errors (row stays pending, backoff from the injected clock); rows that can never succeed are dead-lettered at once; a dead letter unblocks its help request and is logged at ERROR; replay by runbook for now" ,
+                    "Addition 2026-11-07 (step 13, increment 1, A-2): when the AMQP connection is (re)established every pending row that failed before becomes due at once" ,
+                    "Addition 2026-11-08 (step 13, increment 1, N-1/Q-A2): the Grandma listener retries its connection every second (accepted log noise); a late Grandma Avatar answer is ignored (ACK, INFO), not dead-lettered" ,
+                    "Addition 2026-11-09 (step 9, increment 2, INV-15): a repeated rejected substitute from the Grandma Avatar is ignored, not dead-lettered" ,
+                    "Addition 2026-12-18 (backlog #8): an unroutable publish (no queue bound) counts as sent and does not hold back later rows; one log line per row (WARN first failure, DEBUG after)" ,
+                    "Addition 2026-12-18 (backlog #13): an unknown enum value or answerType from the Grandma Avatar is ignored (tolerant reader), not dead-lettered; REST keeps refusing unknown values of its own enums" ;
+    dkg:sourceFormat "full-form" ;
+    rdfs:comment "Principles: 'AP0002 (honors), ADR0003'. Implements ADR0003's asynchronous RabbitMQ choice; refines, does not re-answer, :Q_AssistanceBordersCommunication_ADR0003. Serves QS-04, QS-08, QS-10, QS-14. The 2026-12-18 #8 Addition means a message published before any consumer binds is not delivered to that later consumer ('A consumer that binds later receives only later messages')." ;
+    dkg:cites :Prin_AP0002_AsyncBetweenContexts ;
+    dkg:honors :Prin_AP0002_AsyncBetweenContexts , :Prin_AP0007_Monitoring ;
+    dkg:dependsOn :D_ADR0003 ;
+    dkg:answers :Q_OutboxDelivery_ADR0015 , :Q_RetryDlqReplay_ADR0015 ;
+    dkg:mentions :Ctx_CookingAssistance , :Ctx_Notification , :Ctx_GrandmaAvatarAI , :Act_GrandmaAvatar , :Con_HelpRequest ;
+    dkg:source :Art_ADR_ADR0015 ; dkg:locator "ADR0015" ; dkg:confidence dkg:OnArtifact .
+
+:As_ADR0015_honors_AP0002 a dkg:Assertion ;
+    rdf:subject :D_ADR0015 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0002_AsyncBetweenContexts ;
+    dkg:citedBy "explicit" ;
+    rdfs:comment "Principles: 'AP0002 (honors), ADR0003'. Events to other contexts and Grandma Avatar answers travel only through the broker; the outbox keeps commands accepted while the broker is down (QS-04) — the loose coupling AP0002's rationale names." ;
+    dkg:source :Art_ADR_ADR0015 ; dkg:confidence dkg:OnArtifact .
+:As_ADR0015_honors_AP0007 a dkg:Assertion ;
+    rdf:subject :D_ADR0015 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0007_Monitoring ;
+    dkg:citedBy "incidental" ;
+    rdfs:comment "Consequence: 'Outbox backlog and age are exposed as metrics (QS-14)'; dead letters 'logged at ERROR'. AP0007 not named (QS-14 itself is tagged 'Operability / monitoring (AP0007)')." ;
+    dkg:source :Art_ADR_ADR0015 ; dkg:confidence dkg:Implied .
+
+:D_ADR0016 a dkg:Decision ;
+    skos:prefLabel "Queries read the aggregate tables" ;
+    dkg:decisionId "ADR0016" ;
+    dkg:status "Adopted" ; dkg:decidedAt "2026-10-31"^^xsd:date ; dkg:decidedBy "Annegret Junker, Architect" ;
+    dkg:decidedOption "We will answer queries from the aggregate's own tables in the command database; separate projections are added only when a read model needs another shape." ;
+    dkg:rationale "QS-07 requires read-your-writes. The skeleton has one GET." ;
+    dkg:consideredOption "Read aggregate tables" , "Separate projections from day one" ;
+    dkg:consequence "Increment 1 revisits this for `previousNotes` and the provider lists (L6)" ,
+                    "Addition 2026-11-01 (step 13, increment 0, Fagan D-06): one query reads one snapshot — a read-only REPEATABLE READ transaction" ,
+                    "Addition 2026-11-04 (L6, step 11, increment 1): notes live with the aggregate; no projector and no projection tables; keyset paging oldest first by UUIDv7 id, opaque base64url cursor; 'List access as for single reads. Any caller with help:read may list, with or without the requester filter (providers look for open requests). The privacy of listing another Cook's requests is a question for the security review.'; chef helps left out for everyone but the requester from increment 4" ,
+                    "Addition 2026-11-08 (security review, increment 1, SEC-14): previousNotes shows the 10 most recent notes, oldest first; V9 indexes help_request (requester, id); one Cook's history is still read in full (planned list)" ;
+    dkg:sourceFormat "full-form" ;
+    rdfs:comment "Principles line: '—'. Within one context; AP0002 not applicable (no cross-context read). Serves QS-07, QS-01. Does not answer :Q_OrchestratorAggregationReadsWhat: it says how Cook Assistance answers its own GETs, not what the AppShell orchestrator reads." ;
+    dkg:defect "Addition 2026-11-04 still reads 'Any caller with help:read may list, with or without the requester filter'; ADR0013's Addition of 2026-11-27 (SEC-18) says 'The lists are filtered the same way … return only what the reader may read'. ADR0016 was not amended and does not point to ADR0013." ;
+    dkg:honors :Prin_AP0006_SyncForUIs ;
+    dkg:overrides :Prin_AP0008_FineGrainedAccessRights ;
+    dkg:answers :Q_QuerySide_ADR0016 , :Q_PagingProjections_ADR0016 , :Q_ListAccess_ADR0016 ;
+    dkg:raises :Q_ListAccess_ADR0016 ;
+    dkg:mentions :Ctx_CookingAssistance , :Con_HelpRequest , :Con_HelpResponse , :Act_Cook , :Act_Chef ;
+    dkg:source :Art_ADR_ADR0016 ; dkg:locator "ADR0016" ; dkg:confidence dkg:OnArtifact .
+
+:As_ADR0016_honors_AP0006 a dkg:Assertion ;
+    rdf:subject :D_ADR0016 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0006_SyncForUIs ;
+    dkg:citedBy "incidental" ;
+    rdfs:comment "'read-your-writes by construction'; projections lose on 'eventual consistency without a need'. The UI's synchronous read sees the human's own change at once — AP0006's 'humans, who expect to get immediate answers'. AP0006 not named." ;
+    dkg:source :Art_ADR_ADR0016 ; dkg:confidence dkg:Implied .
+:As_ADR0016_overrides_AP0008 a dkg:Assertion ;
+    rdf:subject :D_ADR0016 ; rdf:predicate dkg:overrides ; rdf:object :Prin_AP0008_FineGrainedAccessRights ;
+    dkg:acknowledged false ;
+    rdfs:comment "AP0008: 'Domain artifacts are controlled by a fine-grained access control' (rationale: 'respect the personal and author rights of our users'). ADR0016 Addition 2026-11-04: 'Any caller with help:read may list, with or without the requester filter … The privacy of listing another Cook's requests is a question for the security review.' A scope-only rule over every Cook's requests; the ADR flags privacy as open but never names AP0008 nor gives a reason for accepting it. Repaired in substance by ADR0013's SEC-18 Addition (2026-11-27: 'reads without an actor … let every help:read holder, chefs included, read every Cook's requests'), but ADR0016's text still states the coarse rule." ;
+    dkg:source :Art_ADR_ADR0016 ; dkg:confidence dkg:Implied .
+
+:D_ADR0017 a dkg:Decision ;
+    skos:prefLabel "Test infrastructure: fast and slow suites on real infrastructure" ;
+    dkg:decisionId "ADR0017" ;
+    dkg:status "Adopted" ; dkg:decidedAt "2026-10-31"^^xsd:date ; dkg:decidedBy "Annegret Junker, Architect" ;
+    dkg:decidedOption "We will use JUnit 5 and AssertJ; `./mvnw test` runs the fast suite without containers; `./mvnw verify` adds Testcontainers PostgreSQL 16 and RabbitMQ 3.13, reused per run. jqwik runs property tests (1,000 tries, fixed seed in CI), Cucumber-JVM runs one feature file per user story, and Schemathesis checks the OpenAPI contract." ;
+    dkg:rationale "AP0005 demands 95 % automation. QS-04 and QS-05 need real infrastructure. The skeleton has cardinality rules (INV-01, INV-38)." ;
+    dkg:consideredOption "Testcontainers on real PostgreSQL and RabbitMQ" , "H2 + embedded broker" ;
+    dkg:consequence "Docker is required for the slow suite" ,
+                    "Addition 2026-12-19 (backlog #22): 'reused per run' means one PostgreSQL (and in larder-app one RabbitMQ) container per Spring test context, about 12 at peak; slow or flaky runs came from crash-looping foreign containers on the Docker host, not from the container count; the slow suite needs a quiet Docker host" ;
+    dkg:sourceFormat "full-form" ;
+    rdfs:comment "Serves QS-01, QS-04, QS-05. AP0004 Residuality not engaged: the faults it tests against are QS-04/QS-05's named quality-scenario faults, not a Residuality stressor analysis." ;
+    dkg:defect "Decision line says 'JUnit 5'; ADR0006's Addition of 2026-11-02 sets the test stack to 'JUnit 6, Testcontainers 2, Cucumber 8'. ADR0017 was not amended." ;
+    dkg:defect "Context reads 'AP0005 demands 95 % automation' — an ID two principles share; the content identifies Automatic Testing." ;
+    dkg:cites :Prin_AP0005a_AutomaticTesting ;
+    dkg:honors :Prin_AP0005a_AutomaticTesting ;
+    dkg:answers :Q_TestInfrastructure_ADR0017 ;
+    dkg:source :Art_ADR_ADR0017 ; dkg:locator "ADR0017" ; dkg:confidence dkg:OnArtifact .
+
+:As_ADR0017_honors_AP0005a a dkg:Assertion ;
+    rdf:subject :D_ADR0017 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0005a_AutomaticTesting ;
+    dkg:citedBy "explicit" ;
+    rdfs:comment "Context: 'AP0005 demands 95 % automation'; Principles: 'AP0005 (honors)'. QS-01 carries the 95 % figure ('≥ 95 % of acceptance examples automated (AP0005)')." ;
+    dkg:source :Art_ADR_ADR0017 ; dkg:confidence dkg:OnArtifact .
+
+:D_ADR0018 a dkg:Decision ;
+    skos:prefLabel "One build command, hooks and CI" ;
+    dkg:decisionId "ADR0018" ;
+    dkg:status "Adopted" ; dkg:decidedAt "2026-10-31"^^xsd:date ; dkg:decidedBy "Annegret Junker, Architect" ;
+    dkg:decidedOption "We will use the Maven wrapper with one command, `./mvnw verify` (generate, compile, lint, all tests, Spectral lint of both specs); Spotless (google-java-format) and Error Prone; `pre-commit` hooks for Spotless check, gitleaks and commitlint; GitHub Actions `verify` on every push and pull request." ;
+    dkg:rationale "Step 0 chose GitHub Actions, pre-commit hooks and Conventional Commits. QS-16 caps the verify job at 10 minutes." ;
+    dkg:consideredOption "Maven wrapper + GitHub Actions" , "Gradle" ;
+    dkg:consequence "Hooks never run the whole suite" ,
+                    "Addition 2026-12-13 (backlog #28): verify runs on every pull request and on every push to main; a push to another branch runs it only through its pull request" ;
+    dkg:sourceFormat "full-form" ;
+    rdfs:comment "Serves QS-16, QS-15. The 2026-12-13 Addition narrows the Decision line's 'on every push'. Outside the ADR, the implementation log records the pre-commit configuration as written but 'not installed into .git/hooks (user's choice)'; ADR0018 does not say so." ;
+    dkg:defect "Principles line reads 'AP0005' — an ID two principles share. Read as Automatic Testing ('all tests' in one command)." ;
+    dkg:cites :Prin_AP0005a_AutomaticTesting ;
+    dkg:honors :Prin_AP0005a_AutomaticTesting ;
+    dkg:answers :Q_BuildHooksCI_ADR0018 ;
+    dkg:source :Art_ADR_ADR0018 ; dkg:locator "ADR0018" ; dkg:confidence dkg:OnArtifact .
+
+:As_ADR0018_honors_AP0005a a dkg:Assertion ;
+    rdf:subject :D_ADR0018 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0005a_AutomaticTesting ;
+    dkg:citedBy "explicit" ;
+    rdfs:comment "Principles: 'AP0005'. One command runs 'all tests'; CI runs it on every pull request — testing made automatic." ;
+    dkg:source :Art_ADR_ADR0018 ; dkg:confidence dkg:OnArtifact .
+
+:D_ADR0019 a dkg:Decision ;
+    skos:prefLabel "Security baseline and review tools" ;
+    dkg:decisionId "ADR0019" ;
+    dkg:status "Adopted" ; dkg:decidedAt "2026-10-31"^^xsd:date ; dkg:decidedBy "Annegret Junker, Architect" ;
+    dkg:decidedOption "We will take secrets only from environment variables, limit request bodies to 1 MB, keep Spring Security's default security headers, log security events without personal data, and use OWASP Dependency-Check, gitleaks, SpotBugs + FindSecBugs and an OWASP ZAP baseline scan for the step 14 reviews." ;
+    dkg:rationale "AP0008 and QS-12. Step 14 runs from increment 0." ;
+    dkg:consideredOption "Baseline now" , "Decide at step 14" ;
+    dkg:consequence "Rate limiting is left to the AppShell or gateway (recorded as an assumption)" ,
+                    "Addition 2026-11-02 (security review, increment 0): bodies above 1 MB refused with 413 PAYLOAD_TOO_LARGE (SEC-01); OPTIONS refused with 405 and Allow from the spec (SEC-09); links start with a configured public base URL (SEC-10); the broker connection from the environment, TLS by default (SEC-05)" ,
+                    "Addition 2026-12-17 (backlog #9): one error map for Spring and the container (ContainerProblems); a container 405 carries Allow from the spec" ;
+    dkg:sourceFormat "full-form" ;
+    rdfs:comment "Serves QS-12, QS-13. Leans on ADR0005's AppShell for rate limiting. The 'ZAP baseline scan' was not set up in the increment 1 review (implementation log) and ZAP in CI is a later-run backlog item (#18)." ;
+    dkg:cites :Prin_AP0008_FineGrainedAccessRights ;
+    dkg:honors :Prin_AP0008_FineGrainedAccessRights ;
+    dkg:dependsOn :D_ADR0005 ;
+    dkg:mentions :Con_AppShell ;
+    dkg:answers :Q_SecurityBaseline_ADR0019 ;
+    dkg:source :Art_ADR_ADR0019 ; dkg:locator "ADR0019" ; dkg:confidence dkg:OnArtifact .
+
+:As_ADR0019_honors_AP0008 a dkg:Assertion ;
+    rdf:subject :D_ADR0019 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0008_FineGrainedAccessRights ;
+    dkg:citedBy "explicit" ;
+    rdfs:comment "Context: 'AP0008 and QS-12'; Principles: 'AP0008 (honors)'. The content serves AP0008's rationale ('respect the personal … rights of our users': 'log security events without personal data') more than its statement (fine-grained access control), which ADR0012/ADR0013 carry." ;
+    dkg:source :Art_ADR_ADR0019 ; dkg:confidence dkg:OnArtifact .
+
+:D_ADR0020 a dkg:Decision ;
+    skos:prefLabel "Observability with Micrometer Tracing and OpenTelemetry" ;
+    dkg:decisionId "ADR0020" ;
+    dkg:status "Adopted" ; dkg:decidedAt "2026-11-01"^^xsd:date ; dkg:decidedBy "Annegret Junker, Architect" ;
+    dkg:decidedOption "We will trace with Micrometer Tracing over the OpenTelemetry bridge and expose Spring Boot Actuator health and readiness: the trace id appears on every log line and travels with HTTP requests and AMQP messages; the AsyncAPI `correlationId` header carries the help request id, which correlates one help journey." ;
+    dkg:rationale "Question L8 from step 5, due in step 12 of increment 0. QS-14 asks for a correlation id on every log line, HTTP ↔ message, and an alert on outbox backlog." ;
+    dkg:consideredOption "Micrometer Tracing + OpenTelemetry bridge" , "Logs only" ;
+    dkg:consequence "The walking skeleton tests one correlation through one request (QS-14, short check); outbox backlog metrics and alert routing come in increment 1" ,
+                    "Exporter and collector are an operations choice (open verification)" ,
+                    "Addition 2026-11-05 (step 12, increment 1): outbox backlog and oldest-row age as Micrometer gauges on /actuator/prometheus; alert rules and routing stay an operations choice" ,
+                    "Addition 2026-11-08 (step 13, increment 1): log pattern [traceId-spanId] [helpRequestId]; help request id in the MDC; W3C traceparent stored in outbox.traceparent and sent as AMQP header; relay lines without the command's trace id (planned list)" ,
+                    "Addition 2026-11-08 (security review, increment 1): management on its own port LARDER_MANAGEMENT_PORT (SEC-16); security events at WARN without personal data (SEC-06, SEC-19); OAuth resource metadata names the public base URL (SEC-15)" ,
+                    "Addition 2026-12-20 (backlog #17): an unexpected error is logged with types and stack frames of the cause chain, never their messages (MessageWithheld)" ;
+    dkg:sourceFormat "full-form" ;
+    rdfs:comment "Serves QS-14. The Decision line's 'the trace id appears on every log line' is narrowed by the 2026-11-08 Addition ('The relay, the time-out poller and the Grandma consumer run without a span'); QS-14 was corrected to match." ;
+    dkg:cites :Prin_AP0007_Monitoring ;
+    dkg:honors :Prin_AP0007_Monitoring ;
+    dkg:answers :Q_ObservabilityStack_ADR0020 ;
+    dkg:source :Art_ADR_ADR0020 ; dkg:locator "ADR0020" ; dkg:confidence dkg:OnArtifact .
+
+:As_ADR0020_honors_AP0007 a dkg:Assertion ;
+    rdf:subject :D_ADR0020 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0007_Monitoring ;
+    dkg:citedBy "explicit" ;
+    rdfs:comment "Principles: 'AP0007'. Health and readiness probes, backlog gauges with QS-14's alert thresholds ('backlog > 100 or oldest entry > 1 min') — 'identify system-critical states reliable and fast'. Alert routing itself is left to operations." ;
+    dkg:source :Art_ADR_ADR0020 ; dkg:confidence dkg:OnArtifact .
+
+:D_ADR0021 a dkg:Decision ;
+    skos:prefLabel "Timeout scheduler polls due help requests with SKIP LOCKED" ;
+    dkg:decisionId "ADR0021" ;
+    dkg:status "Adopted" ; dkg:decidedAt "2026-11-03"^^xsd:date ; dkg:decidedBy "Annegret Junker, Architect" ;
+    dkg:decidedOption "We will time out help requests with a poller per instance (`@Scheduled(fixedDelay)`, every 10 s): in one transaction it claims Open help requests whose every asked provider's deadline has passed with `FOR UPDATE SKIP LOCKED` (in batches), calls `timeOut` on each and saves it with its outbox row. The domain stays authoritative for the rule (INV-09, step 3 r5); the claim query only selects candidates. Optimistic locking (ADR0010) is the second guard against a double time-out." ;
+    dkg:rationale "B3-S06 'Time out help request' is triggered by the clock (design brief §4, policy Timeout). QS-09: the time-out fires at most 30 s after the deadline, exactly once per deadline, also with 2 instances. Open question L4 from step 5, answered at step 8 of increment 1 by the user." ;
+    dkg:consideredOption "DB-polled deadlines with `FOR UPDATE SKIP LOCKED`" , "ShedLock" , "Quartz cluster" ;
+    dkg:consequence "The repository gets one finder for due requests, built test-first in step 7" ,
+                    "The claim query repeats the deadline boundary in SQL; a disagreement with the domain shows as DeadlineNotPassed and is a defect (since 2026-11-25: the boundary of the side that is due)" ,
+                    "Poll interval 10 s keeps QS-09's 30 s with margin; the interval is configuration" ,
+                    "Deadlines per type (B2 24 h, B4 15/5 min, B1 48 h) use the same poller" ,
+                    "Addition 2026-11-08 (step 13, increment 1, A-5): each candidate runs in its own savepoint; the poller claims again in the same poll only after a full batch" ,
+                    "Addition 2026-11-25 (step 13, increment 3): the poller claims an Open help request as soon as any asked provider's side is due (INV-26); a side times out on its own without an event and the request stays Open; the request times out only once every asked side has" ;
+    dkg:sourceFormat "full-form" ;
+    rdfs:comment "Status 'Adopted' with the header line '*Superseded in part on 2026-11-25 (step 13 of increment 3): the claim takes an Open request as soon as any asked side is due — see the Addition at the end.*' — the ADR revising itself in place; no separate decision supersedes it. Serves QS-09, QS-10. Principles: 'AP0002 (honors), ADR0010, ADR0015'." ;
+    dkg:cites :Prin_AP0002_AsyncBetweenContexts ;
+    dkg:honors :Prin_AP0002_AsyncBetweenContexts ;
+    dkg:dependsOn :D_ADR0010 , :D_ADR0015 ;
+    dkg:answers :Q_TimeoutScheduler_ADR0021 ;
+    dkg:mentions :Ctx_CookingAssistance , :Con_HelpRequest ;
+    dkg:source :Art_ADR_ADR0021 ; dkg:locator "ADR0021" ; dkg:confidence dkg:OnArtifact .
+
+:As_ADR0021_honors_AP0002 a dkg:Assertion ;
+    rdf:subject :D_ADR0021 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0002_AsyncBetweenContexts ;
+    dkg:citedBy "explicit" ;
+    rdfs:comment "Principles: 'AP0002 (honors)'. AP0002 is scoped 'between Bounded Contexts'; the poller itself is inside the module, so the only content in scope is 'saves it with its outbox row' — the time-out reaches other contexts as an event (HelpRequestTimedOut) through ADR0015's outbox, not by a call. A thin, but correct, citation." ;
+    dkg:source :Art_ADR_ADR0021 ; dkg:confidence dkg:Implied .
+
+:D_SADR0008 a dkg:Decision ;
+    skos:prefLabel "Help is part of the Help Request aggregate" ;
+    dkg:decisionId "SADR0008" ;
+    dkg:status "Adopted" ; dkg:decidedAt "2026-10-31"^^xsd:date ; dkg:decidedBy "Annegret Junker, Architect" ;
+    dkg:decidedOption "Help is an entity inside the Help Request aggregate, not an aggregate of its own. This amends the Help model and SADR0004 (Help request / Help response)." ;
+    dkg:rationale "Every invariant of Help reads Help Request state, and accepting a Help changes both (blueprint step 2, decision D1)." ;
+    dkg:consideredOption "Entity in Help Request" , "Separate aggregate" ;
+    dkg:consequence "The REST API nests helps under their request (step 4, P4); `HelpProvided` keeps its name" ;
+    dkg:sourceFormat "full-form" ;
+    rdfs:comment "Amends :D_SADR0004 (still Adopted; its naming 'Help response / Help request' stands — 'HelpProvided keeps its name'); not a supersession: SADR0004 settled a term, SADR0008 the aggregate boundary. The decidedBy differs from the log's 'Junker' only in form. Serves QS-10, QS-01." ;
+    dkg:cites :Prin_AP0003_UsingDDD ;
+    dkg:honors :Prin_AP0003_UsingDDD ;
+    dkg:answers :Q_HelpAggregateBoundary_SADR0008 ;
+    dkg:mentions :Con_HelpRequest , :Con_HelpResponse , :Ctx_CookingAssistance ;
+    dkg:source :Art_ADR_SADR0008 ; dkg:locator "SADR0008" ; dkg:confidence dkg:OnArtifact .
+
+:As_SADR0008_honors_AP0003 a dkg:Assertion ;
+    rdf:subject :D_SADR0008 ; rdf:predicate dkg:honors ; rdf:object :Prin_AP0003_UsingDDD ;
+    dkg:citedBy "explicit" ;
+    rdfs:comment "Principles: 'AP0003 (honors)'. The aggregate boundary is drawn where the invariants are ('Every invariant of Help reads Help Request state'), and the deviation from the glossary model is recorded rather than left silent." ;
+    dkg:source :Art_ADR_SADR0008 ; dkg:confidence dkg:OnArtifact .
+
+# Cross-check notes (no triples, on purpose):
+# - AP0004 Residuality: no run ADR records a stressor list or residue; still a dead letter.
+# - AP0005b Micro-UIs: not engaged — the run is backend only (decision-questions.md
+#   5c: 'UI composition | ADR0005 | AppShell orchestrator; out of scope (backend only)').
+#   ADR0012 and ADR0019 build on ADR0005's AppShell (dkg:dependsOn), so ADR0005's
+#   unacknowledged override of AP0005b now has dependents; logged by the run as G1.
+# - AP0002 vs synchronous calls: no run ADR introduces a synchronous call between
+#   Bounded Contexts. L1 chose a token claim; L2/L3/L7 (Chef calendars, Recipe
+#   Catalog validation, Cook deregistered) were deferred without an ADR.
+# - No run ADR answers :Q_OrchestratorAggregationReadsWhat or :Q_ModulesOnlyInADR0005.
+
+</script>
+<script>
+/* =========================== Turtle parser =========================== */
+const DKG = 'https://w3id.org/dkg/ns#', RDF_ = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#',
+      RDFS_ = 'http://www.w3.org/2000/01/rdf-schema#', SKOS_ = 'http://www.w3.org/2004/02/skos/core#';
+function parseTurtle(text) {
+  const prefixes = {}; let base = ''; const triples = [];
+  let i = 0; const n = text.length;
+  const ws = () => { for (;;) { while (i < n && /\s/.test(text[i])) i++; if (text[i] === '#') { while (i < n && text[i] !== '\n') i++; } else break; } };
+  const err = m => { throw new Error(m + ' at ' + i + ': ' + text.slice(i, i + 40)); };
+  function iriRef() { const e = text.indexOf('>', i); const v = text.slice(i + 1, e); i = e + 1; return { t: 'iri', v: v.startsWith('#') ? base + v : (/^[a-z][a-z0-9+.-]*:/i.test(v) ? v : base + v) }; }
+  function pname() { let s = i; while (i < n && /[A-Za-z0-9_\-.:\u00C0-\uFFFF%]/.test(text[i])) i++; let tok = text.slice(s, i); if (tok.endsWith('.')) { tok = tok.slice(0, -1); i--; }
+    const c = tok.indexOf(':'); if (c < 0) { if (tok === 'true' || tok === 'false') return { t: 'lit', v: tok, dt: 'http://www.w3.org/2001/XMLSchema#boolean' }; err('bad token ' + tok); }
+    const p = tok.slice(0, c), l = tok.slice(c + 1); if (!(p in prefixes)) err('unknown prefix ' + p); return { t: 'iri', v: prefixes[p] + l }; }
+  function literal() { let q = text.startsWith('"""', i) ? '"""' : text.startsWith("'''", i) ? "'''" : text[i]; i += q.length; let s = ''; 
+    for (;;) { if (text.startsWith(q, i)) { i += q.length; break; } let ch = text[i++]; if (ch === '\\') { const e = text[i++]; s += ({ n: '\n', t: '\t', r: '\r', '"': '"', "'": "'", '\\': '\\' })[e] ?? (e === 'u' ? (() => { const h = text.substr(i, 4); i += 4; return String.fromCharCode(parseInt(h, 16)); })() : e); } else s += ch; }
+    const lit = { t: 'lit', v: s }; if (text[i] === '@') { let s2 = ++i; while (/[A-Za-z0-9-]/.test(text[i])) i++; lit.lang = text.slice(s2, i); }
+    else if (text.startsWith('^^', i)) { i += 2; lit.dt = (text[i] === '<' ? iriRef() : pname()).v; } return lit; }
+  function term() { ws(); const c = text[i];
+    if (c === '<') return iriRef(); if (c === '"' || c === "'") return literal();
+    if (/[-+0-9.]/.test(c)) { let s = i; while (/[-+0-9.eE]/.test(text[i])) i++; let v = text.slice(s, i); if (v.endsWith('.') ) { v = v.slice(0,-1); i--; } return { t: 'lit', v, dt: /[.eE]/.test(v) ? 'http://www.w3.org/2001/XMLSchema#decimal' : 'http://www.w3.org/2001/XMLSchema#integer' }; }
+    if (c === '[') { i++; ws(); if (text[i] === ']') { i++; return { t: 'bnode', v: '_:b' + (triples.length) + Math.random() }; } const b = { t: 'bnode', v: '_:b' + triples.length + '_' + Math.random().toString(36).slice(2) }; predObjList(b); ws(); if (text[i] !== ']') err('] expected'); i++; return b; }
+    if (c === '(') { i++; const items = []; for (;;) { ws(); if (text[i] === ')') { i++; break; } items.push(term()); } let head = { t: 'iri', v: RDF_ + 'nil' };
+      for (let k = items.length - 1; k >= 0; k--) { const b = { t: 'bnode', v: '_:l' + Math.random().toString(36).slice(2) }; triples.push([b, { t: 'iri', v: RDF_ + 'first' }, items[k]]); triples.push([b, { t: 'iri', v: RDF_ + 'rest' }, head]); head = b; } return head; }
+    if (text.startsWith('a', i) && /\s/.test(text[i + 1] || ' ')) { i++; return { t: 'iri', v: RDF_ + 'type' }; }
+    return pname(); }
+  function predObjList(subj) { for (;;) { ws(); if (text[i] === ']' || text[i] === '.' || i >= n) return; const p = term(); for (;;) { const o = term(); triples.push([subj, p, o]); ws(); if (text[i] === ',') { i++; continue; } break; } ws(); if (text[i] === ';') { i++; ws(); if (text[i] === ';') continue; continue; } return; } }
+  for (;;) { ws(); if (i >= n) break;
+    if (text.startsWith('@prefix', i) || /^prefix\s/i.test(text.slice(i, i + 7))) { i += 7; ws(); const e = text.indexOf(':', i); const p = text.slice(i, e).trim(); i = e + 1; ws(); const ref = iriRef(); prefixes[p] = ref.v; ws(); if (text[i] === '.') i++; continue; }
+    if (text.startsWith('@base', i) || /^base\s/i.test(text.slice(i, i + 5))) { i += 5; ws(); base = iriRef().v; ws(); if (text[i] === '.') i++; continue; }
+    const s = term(); predObjList(s); ws(); if (text[i] === '.') i++; else err('. expected'); }
+  return { triples, prefixes };
+}
+
+/* =========================== Graph model =========================== */
+const state = { nodes: new Map(), principles: [], decisions: [], artifacts: [], questions: [], assertions: [], fileName: '', view: null };
+const local = iri => iri.includes('#') ? iri.split('#').pop() : iri.split('/').pop();
+const P = s => DKG + s;
+function build(text, name) {
+  const { triples } = parseTurtle(text);
+  const nodes = new Map();
+  const get = id => { if (!nodes.has(id)) nodes.set(id, { id, types: new Set(), lits: [], out: [], in: [] }); return nodes.get(id); };
+  for (const [s, p, o] of triples) { const sn = get(s.v); if (o.t === 'lit') sn.lits.push({ p: p.v, v: o.v, dt: o.dt }); else { const on = get(o.v); sn.out.push({ p: p.v, o: o.v }); on.in.push({ p: p.v, s: s.v }); if (p.v === RDF_ + 'type') sn.types.add(o.v); } }
+  const subclass = new Map(); for (const [s, p, o] of triples) if (p.v === RDFS_ + 'subClassOf' && o.t !== 'lit') { if (!subclass.has(s.v)) subclass.set(s.v, new Set()); subclass.get(s.v).add(o.v); }
+  const isA = (nd, cls) => { const seen = new Set(); const st = [...nd.types]; while (st.length) { const t = st.pop(); if (t === P(cls)) return true; if (seen.has(t)) continue; seen.add(t); for (const sup of (subclass.get(t) || [])) st.push(sup); } return false; };
+  Object.assign(state, { nodes, fileName: name, isA });
+  state.principles = [...nodes.values()].filter(x => isA(x, 'Principle')).sort((a, b) => local(a.id).localeCompare(local(b.id)));
+  state.decisions = [...nodes.values()].filter(x => isA(x, 'Decision')).sort((a, b) => (lit(a, 'decidedAt') || '').localeCompare(lit(b, 'decidedAt') || '') || local(a.id).localeCompare(local(b.id)));
+  state.artifacts = [...nodes.values()].filter(x => isA(x, 'Artifact') || [...x.types].some(t => /PrinciplesDocument|ADRDocument|ADRLog/.test(t)));
+  state.questions = [...nodes.values()].filter(x => isA(x, 'Question'));
+  state.assertions = [...nodes.values()].filter(x => x.types.has(P('Assertion')));
+  state.reif = new Map(); for (const a of state.assertions) { const s = a.out.find(e => e.p === RDF_ + 'subject')?.o, p = a.out.find(e => e.p === RDF_ + 'predicate')?.o, o = a.out.find(e => e.p === RDF_ + 'object')?.o; if (s && p && o) state.reif.set(s + '|' + p + '|' + o, a); }
+}
+const lit = (nd, prop, ns = DKG) => nd?.lits.find(l => l.p === ns + prop)?.v;
+const lits = (nd, prop, ns = DKG) => nd ? nd.lits.filter(l => l.p === ns + prop).map(l => l.v) : [];
+const label = nd => lit(nd, 'prefLabel', SKOS_) || lit(nd, 'label', RDFS_) || local(nd.id);
+const outs = (nd, prop) => nd.out.filter(e => e.p === P(prop)).map(e => state.nodes.get(e.o));
+const ins = (nd, prop) => nd.in.filter(e => e.p === P(prop)).map(e => state.nodes.get(e.s));
+const reif = (s, p, o) => state.reif.get(s.id + '|' + P(p) + '|' + o.id);
+const ack = (d, p) => { const a = reif(d, 'overrides', p); const v = a && lit(a, 'acknowledged'); return v === undefined ? null : v === 'true'; };
+const citedBy = (d, p) => { const a = reif(d, 'honors', p); return (a && lit(a, 'citedBy')) || 'unspecified'; };
+const isActive = d => /^(adopted|accepted)$/i.test(lit(d, 'status') || '');
+
+/* =========================== Findings =========================== */
+function findings() {
+  const f = { unack: [], ack: [], dead: [], uncited: [], untestable: [], noPrin: [], tensions: [], defects: [], conflicts: [], openQ: [] };
+  for (const p of state.principles) {
+    const t = lit(p, 'testable'); if (t === 'false') { f.untestable.push(p); continue; }
+    const eng = [...ins(p, 'honors'), ...ins(p, 'overrides'), ...ins(p, 'cites')];
+    if (!eng.length) f.dead.push(p); else if (!ins(p, 'cites').length) f.uncited.push(p);
+    for (const q of outs(p, 'inTensionWith')) f.tensions.push([p, q]);
+    for (const d of lits(p, 'defect')) f.defects.push([p, d]);
+  }
+  for (const d of state.decisions) {
+    for (const p of outs(d, 'overrides')) (ack(d, p) ? f.ack : f.unack).push([d, p]);
+    if (!outs(d, 'cites').length) f.noPrin.push([d, outs(d, 'honors').length + outs(d, 'overrides').length > 0]);
+    for (const x of lits(d, 'defect')) f.defects.push([d, x]);
+  }
+  for (const a of state.artifacts) for (const x of lits(a, 'defect')) f.defects.push([a, x]);
+  const byQ = new Map(); for (const d of state.decisions) for (const q of outs(d, 'answers')) { if (!byQ.has(q.id)) byQ.set(q.id, []); byQ.get(q.id).push(d); }
+  for (const [qid, ds] of byQ) { const act = ds.filter(isActive); if (act.length > 1 && new Set(act.map(d => lit(d, 'decidedOption'))).size > 1) f.conflicts.push([state.nodes.get(qid), act]); }
+  for (const q of state.questions) if (!ins(q, 'answers').length) f.openQ.push(q);
+  return f;
+}
+
+/* =========================== Rendering =========================== */
+const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt !== undefined) e.textContent = txt; return e; };
+function pill(nd, cls, extra) { const p = el('span', 'pill ' + (cls || ''), label(nd) + (extra ? ' · ' + extra : '')); p.title = local(nd.id); p.onclick = e => { e.stopPropagation(); go(nd); }; return p; }
+function short(s, n = 160) { return s && s.length > n ? s.slice(0, n - 1) + '…' : s; }
+function statusTag(d) { const s = lit(d, 'status') || '—'; return el('span', 'status ' + s.toLowerCase(), s); }
+
+function renderOverview() {
+  const m = document.getElementById('main'); m.innerHTML = '';
+  const f = findings();
+  m.appendChild(el('h1', null, 'Overview — ' + (state.fileName || 'no graph loaded')));
+  m.appendChild(el('div', 'muted small', `${state.principles.length} principles · ${state.decisions.length} decisions · ${state.artifacts.length} artifacts · ${state.questions.length} questions · ${state.assertions.length} assertions`));
+  const stats = el('div'); const stat = (n, t, cls, view) => { const s = el('div', 'stat ' + cls); s.appendChild(el('b', null, String(n))); s.appendChild(el('span', 'small', t)); s.onclick = () => setView(view); stats.appendChild(s); };
+  stat(f.unack.length, 'unacknowledged overrides', 'bad', 'conflicts'); stat(f.ack.length, 'acknowledged exceptions', 'warn', 'conflicts'); stat(f.tensions.length, 'principle tensions', 'warn', 'gaps');
+  stat(f.dead.length, 'dead-letter principles', 'dead', 'gaps'); stat(f.noPrin.filter(x => !x[1]).length + f.noPrin.filter(x => x[1]).length, 'decisions citing no principle', 'dead', 'gaps');
+  stat(f.defects.length, 'source defects', 'defect', 'gaps'); stat(f.openQ.length, 'open questions', 'warn', 'questions');
+  m.appendChild(stats);
+  m.appendChild(el('h2', null, 'Conflicts')); if (!f.unack.length && !f.ack.length) m.appendChild(el('p', 'muted', 'No decision overrides a principle.'));
+  for (const [d, p] of f.unack) m.appendChild(conflictCard(d, p, false)); for (const [d, p] of f.ack) m.appendChild(conflictCard(d, p, true));
+  m.appendChild(el('h2', null, 'Compliance matrix')); m.appendChild(matrix());
+}
+function conflictCard(d, p, isAck) {
+  const c = el('div', 'card ' + (isAck ? 'warn' : 'bad')); const h = el('div'); h.appendChild(pill(d)); h.appendChild(el('span', 'tag', isAck ? 'overrides — acknowledged exception' : 'overrides — UNACKNOWLEDGED')); h.appendChild(pill(p)); c.appendChild(h);
+  const a = reif(d, 'overrides', p); if (a) { const cm = lit(a, 'comment', RDFS_); if (cm) c.appendChild(el('blockquote', null, cm)); c.appendChild(el('div', 'muted small', 'confidence: ' + local(a.out.find(e => e.p === P('confidence'))?.o || '—'))); }
+  const st = lit(p, 'statement'); if (st) { const q = el('blockquote', null, 'Principle: ' + st); c.appendChild(q); } const op = lit(d, 'decidedOption'); if (op) c.appendChild(el('blockquote', null, 'Decision: ' + op));
+  return c;
+}
+function matrix() {
+  const prins = state.principles.filter(p => lit(p, 'testable') !== 'false'); const decs = state.decisions.filter(d => d.out.some(e => /honors|overrides|cites/.test(e.p)));
+  const wrap = el('div'); if (!decs.length) { wrap.appendChild(el('p', 'muted', 'No decision engages a principle.')); return wrap; }
+  const t = el('table', 'matrix'); const hr = el('tr'); hr.appendChild(el('th', null, 'decision \\ principle')); for (const p of prins) { const th = el('th', 'rot', lit(p, 'principleId') || local(p.id)); th.title = label(p); th.style.cursor = 'pointer'; th.onclick = () => go(p); hr.appendChild(th); } t.appendChild(hr);
+  for (const d of decs) { const tr = el('tr'); const td0 = el('td'); td0.appendChild(pill(d)); tr.appendChild(td0);
+    for (const p of prins) { const td = el('td', 'c'); const h = outs(d, 'honors').includes(p), o = outs(d, 'overrides').includes(p), c = outs(d, 'cites').includes(p);
+      if (h || o) { const cls = o ? (ack(d, p) ? 'oa' : 'o') : 'h'; const cell = el('span', 'cell ' + cls + (c ? ' ci' : ''), o ? (h ? '±' : '✗') : '✓'); cell.title = (h ? 'honors (' + citedBy(d, p) + ') ' : '') + (o ? 'overrides (' + (ack(d, p) ? 'acknowledged' : 'unacknowledged') + ') ' : '') + (c ? '· cited by ID' : ''); cell.onclick = () => openPanel(d, p); td.appendChild(cell); }
+      else if (c) { const cell = el('span', 'cell ci', '·'); cell.title = 'cited (for or against an option) without a verdict'; td.appendChild(cell); }
+      tr.appendChild(td); } t.appendChild(tr); }
+  wrap.appendChild(t); wrap.appendChild(el('div', 'muted small', '✓ honors · ✗ overrides · ± both · blue ring = cited by ID in the ADR. Empty = silent or not applicable (no triple, by design).')); return wrap;
+}
+function renderPrinciple(p) {
+  const m = document.getElementById('main'); m.innerHTML = ''; crumbs(m, 'Principles', label(p));
+  const h = el('h1', null, (lit(p, 'principleId') ? lit(p, 'principleId') + ' — ' : '') + label(p)); m.appendChild(h);
+  const badges = el('div'); if (lit(p, 'testable') === 'false') badges.appendChild(el('span', 'pill dead', 'unfalsifiable as written')); const eng = [...ins(p, 'honors'), ...ins(p, 'overrides'), ...ins(p, 'cites')]; if (!eng.length && lit(p, 'testable') !== 'false') badges.appendChild(el('span', 'pill dead', 'dead letter — no decision engages it')); for (const d of lits(p, 'defect')) badges.appendChild(el('span', 'pill defect', 'defect: ' + short(d, 90))); m.appendChild(badges);
+  const dl = el('dl', 'kv'); const row = (k, v) => { if (!v) return; dl.appendChild(el('dt', null, k)); const dd = el('dd'); if (typeof v === 'string') dd.textContent = v; else dd.appendChild(v); dl.appendChild(dd); };
+  row('Statement', lit(p, 'statement')); row('Rationale', lit(p, 'rationale')); row('Implications', lit(p, 'implication')); row('Scope', lit(p, 'scope')); row('Testable', lit(p, 'testable')); row('Status', lit(p, 'status')); row('Last amended', lit(p, 'amendedAt')); row('Source', srcLine(p)); row('Comment', lit(p, 'comment', RDFS_)); m.appendChild(dl);
+  m.appendChild(el('h2', null, 'Decisions')); const groups = [['cites', 'cite', 'cited by'], ['honors', 'ok', 'honored by'], ['overrides', 'bad', 'overridden by']];
+  for (const [prop, cls, ttl] of groups) { const ds = ins(p, prop); if (!ds.length) continue; const div = el('div'); div.appendChild(el('span', 'tag', ttl)); for (const d of ds) div.appendChild(pill(d, prop === 'overrides' ? (ack(d, p) ? 'warn' : 'bad') : cls, prop === 'honors' ? citedBy(d, p) : prop === 'overrides' ? (ack(d, p) ? 'acknowledged' : 'unacknowledged') : '')); m.appendChild(div); }
+  const tens = [...outs(p, 'inTensionWith'), ...ins(p, 'inTensionWith')]; if (tens.length) { m.appendChild(el('h2', null, 'In tension with')); const div = el('div'); tens.forEach(q => div.appendChild(pill(q, 'warn'))); m.appendChild(div); }
+  const qs = ins(p, 'mentions').filter(x => state.isA(x, 'Question')); if (qs.length) { m.appendChild(el('h2', null, 'Questions that mention this principle')); for (const q of qs) m.appendChild(questionRow(q)); }
+  for (const a of [...ins(p, 'honors'), ...ins(p, 'overrides')]) { /* assertion evidence */ }
+  const ev = state.assertions.filter(a => a.out.some(e => e.p === RDF_ + 'object' && e.o === p.id)); if (ev.length) { m.appendChild(el('h2', null, 'Evidence')); for (const a of ev) m.appendChild(assertionCard(a)); }
+}
+function assertionCard(a) { const s = state.nodes.get(a.out.find(e => e.p === RDF_ + 'subject')?.o), pr = a.out.find(e => e.p === RDF_ + 'predicate')?.o, o = state.nodes.get(a.out.find(e => e.p === RDF_ + 'object')?.o); const isO = pr === P('overrides'); const ak = lit(a, 'acknowledged');
+  const c = el('div', 'card ' + (isO ? (ak === 'true' ? 'warn' : 'bad') : '')); const h = el('div'); if (s) h.appendChild(pill(s)); h.appendChild(el('span', 'tag', local(pr) + (isO ? (ak === 'true' ? ' · acknowledged' : ' · unacknowledged') : ' · ' + (lit(a, 'citedBy') || '')))); if (o) h.appendChild(pill(o)); c.appendChild(h);
+  const cm = lit(a, 'comment', RDFS_); if (cm) c.appendChild(el('blockquote', null, cm)); c.appendChild(el('div', 'muted small', 'confidence: ' + local(a.out.find(e => e.p === P('confidence'))?.o || '—') + ' · ' + local(a.id))); return c; }
+function srcLine(nd) { const d = el('span'); for (const a of outs(nd, 'source')) d.appendChild(pill(a)); const loc = lit(nd, 'locator'); if (loc) d.appendChild(el('span', 'muted small', ' at ' + loc)); const c = nd.out.find(e => e.p === P('confidence')); if (c) d.appendChild(el('span', 'muted small', ' · ' + local(c.o))); return d; }
+function questionRow(q) { const c = el('div', 'card'); const h = el('div'); h.appendChild(el('span', 'tag', 'question')); h.appendChild(el('span', null, label(q))); c.appendChild(h); const ans = ins(q, 'answers'); const d = el('div'); if (!ans.length) d.appendChild(el('span', 'pill warn', 'open — no decision answers this')); else { d.appendChild(el('span', 'tag', 'answered by')); for (const x of ans) d.appendChild(pill(x, isActive(x) ? 'ok' : 'dead', lit(x, 'status'))); } c.appendChild(d); const cm = lit(q, 'comment', RDFS_); if (cm) c.appendChild(el('div', 'muted small', cm)); return c; }
+function renderDecision(d) {
+  const m = document.getElementById('main'); m.innerHTML = ''; crumbs(m, 'Decisions', label(d));
+  const h = el('h1', null, (lit(d, 'decisionId') ? lit(d, 'decisionId') + ' — ' : '') + label(d) + ' '); h.appendChild(statusTag(d)); m.appendChild(h);
+  const badges = el('div'); for (const x of lits(d, 'defect')) badges.appendChild(el('span', 'pill defect', 'defect: ' + short(x, 110))); if (!outs(d, 'cites').length) badges.appendChild(el('span', 'pill dead', 'cites no principle by ID')); m.appendChild(badges);
+  const dl = el('dl', 'kv'); const row = (k, v) => { if (!v || (Array.isArray(v) && !v.length)) return; dl.appendChild(el('dt', null, k)); const dd = el('dd'); if (typeof v === 'string') dd.textContent = v; else if (Array.isArray(v)) { const ul = el('ul'); ul.style.margin = '0'; ul.style.paddingLeft = '16px'; v.forEach(x => ul.appendChild(el('li', null, x))); dd.appendChild(ul); } else dd.appendChild(v); dl.appendChild(dd); };
+  row('Decision', lit(d, 'decidedOption')); row('Context / rationale', lit(d, 'rationale')); row('Options considered', lits(d, 'consideredOption')); row('Consequences (chosen)', lits(d, 'consequence')); row('Decided', [lit(d, 'decidedAt'), lit(d, 'decidedBy')].filter(Boolean).join(' · ')); row('Format', lit(d, 'sourceFormat')); row('Source', srcLine(d)); row('Comment', lit(d, 'comment', RDFS_)); m.appendChild(dl);
+  m.appendChild(el('h2', null, 'Against the principles'));
+  const rows = [['cites', 'cite', 'cites'], ['honors', 'ok', 'honors'], ['overrides', 'bad', 'overrides']]; let any = false;
+  for (const [prop, cls, ttl] of rows) { const ps = outs(d, prop); if (!ps.length) continue; any = true; const div = el('div'); div.appendChild(el('span', 'tag', ttl)); for (const p of ps) div.appendChild(pill(p, prop === 'overrides' ? (ack(d, p) ? 'warn' : 'bad') : cls, prop === 'honors' ? citedBy(d, p) : prop === 'overrides' ? (ack(d, p) ? 'acknowledged' : 'unacknowledged') : '')); m.appendChild(div); }
+  if (!any) m.appendChild(el('p', 'muted', 'No principle engages this decision (silent / not applicable — no triples by design).'));
+  const ev = state.assertions.filter(a => a.out.some(e => e.p === RDF_ + 'subject' && e.o === d.id)); if (ev.length) { m.appendChild(el('h2', null, 'Evidence')); for (const a of ev) m.appendChild(assertionCard(a)); }
+  const qs = outs(d, 'answers'); m.appendChild(el('h2', null, 'Questions it answers')); if (!qs.length) m.appendChild(el('p', 'muted', 'Answers nothing the graph had raised — a finding.')); for (const q of qs) m.appendChild(questionRow(q));
+  const sup = outs(d, 'supersedes'), supBy = ins(d, 'supersedes'); if (sup.length || supBy.length) { m.appendChild(el('h2', null, 'History')); const div = el('div'); sup.forEach(x => { div.appendChild(el('span', 'tag', 'supersedes')); div.appendChild(pill(x, 'dead', lit(x, 'status'))); }); supBy.forEach(x => { div.appendChild(el('span', 'tag', 'superseded by')); div.appendChild(pill(x, 'ok', lit(x, 'status'))); }); m.appendChild(div); }
+}
+function renderArtifact(a) {
+  const m = document.getElementById('main'); m.innerHTML = ''; crumbs(m, 'Artifacts', label(a));
+  m.appendChild(el('h1', null, label(a))); m.appendChild(el('div', 'muted small', [...a.types].map(local).join(', ') + (lit(a, 'ingestedAt') ? ' · ingested ' + lit(a, 'ingestedAt') : '')));
+  const cm = lit(a, 'comment', RDFS_); if (cm) m.appendChild(el('p', null, cm)); for (const x of lits(a, 'defect')) { const c = el('div', 'card defect'); c.appendChild(el('span', 'tag', 'defect')); c.appendChild(el('span', null, x)); m.appendChild(c); }
+  const mine = ins(a, 'source'); const ps = mine.filter(x => state.isA(x, 'Principle')), ds = mine.filter(x => state.isA(x, 'Decision')), qs = mine.filter(x => state.isA(x, 'Question')), as = mine.filter(x => x.types.has(P('Assertion')));
+  if (ps.length) { m.appendChild(el('h2', null, 'Principles')); m.appendChild(principleTable(ps)); }
+  if (ds.length) { m.appendChild(el('h2', null, 'Decisions')); m.appendChild(decisionTable(ds)); }
+  if (qs.length) { m.appendChild(el('h2', null, 'Questions raised here')); qs.forEach(q => m.appendChild(questionRow(q))); }
+  if (as.length) { m.appendChild(el('h2', null, 'Assertions sourced here')); as.forEach(x => m.appendChild(assertionCard(x))); }
+}
+function principleTable(ps) { const t = el('table'); const hr = el('tr'); ['ID', 'Principle', 'Scope', 'Testable', 'Cited', 'Honored', 'Overridden'].forEach(x => hr.appendChild(el('th', null, x))); t.appendChild(hr);
+  for (const p of ps) { const tr = el('tr'); tr.appendChild(el('td', 'num', lit(p, 'principleId') || '')); const td = el('td'); td.appendChild(pill(p, (!ins(p, 'honors').length && !ins(p, 'overrides').length && !ins(p, 'cites').length && lit(p, 'testable') !== 'false') ? 'dead' : '')); if (lits(p, 'defect').length) td.appendChild(el('span', 'pill defect', 'defect')); const st = el('div', 'muted small', short(lit(p, 'statement'), 140)); td.appendChild(st); tr.appendChild(td); tr.appendChild(el('td', 'small', lit(p, 'scope') || '')); tr.appendChild(el('td', null, lit(p, 'testable') || '—'));
+    for (const prop of ['cites', 'honors', 'overrides']) { const c = el('td'); ins(p, prop).forEach(d => c.appendChild(pill(d, prop === 'overrides' ? (ack(d, p) ? 'warn' : 'bad') : prop === 'honors' ? 'ok' : 'cite'))); tr.appendChild(c); } t.appendChild(tr); } return t; }
+function decisionTable(ds) { const t = el('table'); const hr = el('tr'); ['ID', 'Decision', 'Status', 'Date', 'Cites', 'Honors', 'Overrides', 'Answers'].forEach(x => hr.appendChild(el('th', null, x))); t.appendChild(hr);
+  for (const d of ds) { const tr = el('tr'); tr.appendChild(el('td', 'num', lit(d, 'decisionId') || '')); const td = el('td'); td.appendChild(pill(d)); if (lits(d, 'defect').length) td.appendChild(el('span', 'pill defect', 'defect')); td.appendChild(el('div', 'muted small', short(lit(d, 'decidedOption'), 120))); tr.appendChild(td); const s = el('td'); s.appendChild(statusTag(d)); tr.appendChild(s); tr.appendChild(el('td', 'small num', lit(d, 'decidedAt') || ''));
+    for (const prop of ['cites', 'honors', 'overrides']) { const c = el('td'); outs(d, prop).forEach(p => c.appendChild(pill(p, prop === 'overrides' ? (ack(d, p) ? 'warn' : 'bad') : prop === 'honors' ? 'ok' : 'cite', prop === 'honors' ? citedBy(d, p) : ''))); tr.appendChild(c); }
+    const q = el('td', 'small'); outs(d, 'answers').forEach(x => { const s2 = el('div', null, short(label(x), 90)); s2.style.cursor = 'pointer'; s2.onclick = () => openPanel(x); q.appendChild(s2); }); tr.appendChild(q); t.appendChild(tr); } return t; }
+function renderList(kind) { const m = document.getElementById('main'); m.innerHTML = ''; if (kind === 'principles') { m.appendChild(el('h1', null, 'Principles')); m.appendChild(principleTable(state.principles)); } else { m.appendChild(el('h1', null, 'Decisions')); m.appendChild(decisionTable(state.decisions)); } }
+function renderGaps() { const m = document.getElementById('main'); m.innerHTML = ''; const f = findings(); m.appendChild(el('h1', null, 'Governance gaps'));
+  const sec = (t, items, fn, empty) => { m.appendChild(el('h2', null, t + ' (' + items.length + ')')); if (!items.length) { m.appendChild(el('p', 'muted', empty)); return; } items.forEach(x => m.appendChild(fn(x))); };
+  sec('Source defects', f.defects, ([nd, txt]) => { const c = el('div', 'card defect'); c.appendChild(pill(nd, 'defect')); c.appendChild(el('div', 'small', txt)); return c; }, 'None recorded.');
+  sec('Principle tensions', f.tensions, ([p, q]) => { const c = el('div', 'card warn'); c.appendChild(pill(p, 'warn')); c.appendChild(el('span', 'tag', '↔')); c.appendChild(pill(q, 'warn')); return c; }, 'No two principles pull opposite ways as written.');
+  sec('Dead-letter principles', f.dead, p => { const c = el('div', 'card'); c.appendChild(pill(p, 'dead')); c.appendChild(el('div', 'muted small', short(lit(p, 'statement'), 200))); return c; }, 'Every testable principle is engaged by at least one decision.');
+  sec('Principles honored but never cited by ID', f.uncited, p => { const c = el('div', 'card'); c.appendChild(pill(p)); const d = el('div'); ins(p, 'honors').forEach(x => d.appendChild(pill(x, 'ok', citedBy(x, p)))); ins(p, 'overrides').forEach(x => d.appendChild(pill(x, ack(x, p) ? 'warn' : 'bad'))); c.appendChild(d); return c; }, 'None.');
+  sec('Untestable principles', f.untestable, p => { const c = el('div', 'card'); c.appendChild(pill(p, 'dead')); c.appendChild(el('div', 'small', lit(p, 'statement') || '')); return c; }, 'None.');
+  sec('Decisions citing no principle', f.noPrin, ([d, eng]) => { const c = el('div', 'card'); c.appendChild(pill(d, eng ? 'warn' : '')); c.appendChild(el('span', 'tag', eng ? 'engages principles incidentally, names none' : 'engages no principle at all')); return c; }, 'Every decision cites at least one principle.');
+  sec('Active decisions answering one question two ways', f.conflicts, ([q, ds]) => { const c = el('div', 'card bad'); c.appendChild(el('div', 'small', label(q))); ds.forEach(d => c.appendChild(pill(d, 'bad'))); return c; }, 'None.'); }
+function renderConflicts() { const m = document.getElementById('main'); m.innerHTML = ''; const f = findings(); m.appendChild(el('h1', null, 'Conflicts')); if (!f.unack.length && !f.ack.length) m.appendChild(el('p', 'muted', 'No decision overrides a principle.')); m.appendChild(el('h2', null, 'Unacknowledged (' + f.unack.length + ')')); f.unack.forEach(([d, p]) => m.appendChild(conflictCard(d, p, false))); m.appendChild(el('h2', null, 'Acknowledged exceptions (' + f.ack.length + ')')); f.ack.forEach(([d, p]) => m.appendChild(conflictCard(d, p, true))); }
+function renderQuestions() { const m = document.getElementById('main'); m.innerHTML = ''; m.appendChild(el('h1', null, 'Questions')); const f = findings(); m.appendChild(el('h2', null, 'Open (' + f.openQ.length + ')')); f.openQ.forEach(q => m.appendChild(questionRow(q))); const closed = state.questions.filter(q => ins(q, 'answers').length); m.appendChild(el('h2', null, 'Answered (' + closed.length + ')')); closed.forEach(q => m.appendChild(questionRow(q))); }
+function crumbs(m, a, b) { const c = el('div', 'crumbs'); const l = el('a', null, a); l.onclick = () => setView(a.toLowerCase()); c.appendChild(l); c.appendChild(document.createTextNode(' › ' + b)); m.appendChild(c); }
+function openPanel(nd, other) { const b = document.getElementById('panel-body'); b.innerHTML = ''; b.appendChild(el('h2', null, label(nd))); b.appendChild(el('div', 'muted small', [...nd.types].map(local).join(', ') + ' · ' + local(nd.id)));
+  if (other) { const a = reif(nd, 'honors', other) || reif(nd, 'overrides', other); b.appendChild(el('h3', null, 'Verdict')); if (a) b.appendChild(assertionCard(a)); else { const d = el('div'); d.appendChild(pill(other)); b.appendChild(d); } }
+  b.appendChild(el('h3', null, 'Literals')); const pre = el('pre'); pre.textContent = nd.lits.map(l => local(l.p) + ': ' + l.v).join('\n'); b.appendChild(pre);
+  const links = el('div'); b.appendChild(el('h3', null, 'Links')); for (const e of nd.out) { const o = state.nodes.get(e.o); if (!o || e.p === RDF_ + 'type') continue; links.appendChild(el('span', 'tag', local(e.p) + ' →')); links.appendChild(pill(o)); links.appendChild(el('br')); } for (const e of nd.in) { const s = state.nodes.get(e.s); if (!s) continue; links.appendChild(el('span', 'tag', '← ' + local(e.p))); links.appendChild(pill(s)); links.appendChild(el('br')); } b.appendChild(links);
+  const full = el('a', null, 'open full page'); full.style.cursor = 'pointer'; full.style.color = 'var(--cite)'; full.onclick = () => { closePanel(); go(nd); }; b.appendChild(full); document.getElementById('panel').classList.add('open'); }
+function closePanel() { document.getElementById('panel').classList.remove('open'); }
+function go(nd) { closePanel(); state.view = { kind: 'node', id: nd.id }; if (state.isA(nd, 'Principle')) renderPrinciple(nd); else if (state.isA(nd, 'Decision')) renderDecision(nd); else if (state.artifacts.includes(nd)) renderArtifact(nd); else openPanel(nd); highlight(); try { window.scrollTo(0, 0) } catch (_) {}; }
+function setView(v) { closePanel(); state.view = { kind: 'view', id: v }; ({ overview: renderOverview, principles: () => renderList('principles'), decisions: () => renderList('decisions'), conflicts: renderConflicts, gaps: renderGaps, questions: renderQuestions, artifacts: () => renderList('decisions') })[v]?.(); highlight(); try { window.scrollTo(0, 0) } catch (_) {}; }
+function highlight() { document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('active', a.dataset.id === state.view?.id)); }
+function nav() { const nv = document.getElementById('nav-views'); nv.innerHTML = ''; [['overview', 'Overview & matrix'], ['conflicts', 'Conflicts'], ['gaps', 'Governance gaps'], ['questions', 'Questions'], ['principles', 'All principles'], ['decisions', 'All decisions']].forEach(([id, t]) => { const a = el('a', null, t); a.dataset.id = id; a.onclick = () => setView(id); nv.appendChild(a); });
+  const f = findings(); const np = document.getElementById('nav-prin'); np.innerHTML = ''; for (const p of state.principles) { const a = el('a'); a.dataset.id = p.id; a.appendChild(el('span', null, (lit(p, 'principleId') || local(p.id)) + ' ')); a.appendChild(el('span', 'sub', short(label(p), 34))); if (f.dead.includes(p)) a.appendChild(el('span', 'sub', ' ∅')); if (ins(p, 'overrides').some(d => !ack(d, p))) a.appendChild(el('span', 'sub', ' ✗')); a.onclick = () => go(p); np.appendChild(a); }
+  const nd = document.getElementById('nav-dec'); nd.innerHTML = ''; for (const d of state.decisions) { const a = el('a'); a.dataset.id = d.id; a.appendChild(el('span', null, (lit(d, 'decisionId') || local(d.id)) + ' ')); a.appendChild(el('span', 'sub', short(label(d), 34))); if (outs(d, 'overrides').some(p => !ack(d, p))) a.appendChild(el('span', 'sub', ' ✗')); if (!isActive(d)) a.style.opacity = .6; a.onclick = () => go(d); nd.appendChild(a); }
+  const na = document.getElementById('nav-art'); na.innerHTML = ''; for (const x of state.artifacts) { const a = el('a', null, short(label(x), 40)); a.dataset.id = x.id; a.onclick = () => go(x); na.appendChild(a); } }
+function loadText(text, name) { build(text, name); document.getElementById('loaded').textContent = name + ' — ' + state.principles.length + ' principles, ' + state.decisions.length + ' decisions'; nav(); setView('overview'); }
+document.getElementById('file').addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => loadText(t, f.name)); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closePanel(); });
+/* An embedded sample can be placed in a <script type="text/turtle" id="sample"> element; it loads on open. */
+(function () { const s = document.getElementById('sample'); if (s && s.textContent.trim()) loadText(s.textContent, s.dataset.name || 'embedded graph'); else { document.getElementById('main').innerHTML = '<h1>ADR &amp; Principles browser</h1><p class="muted">Open a <code>.ttl</code> written by <code>adr-and-principles-ingester</code> (or any graph in the dkg vocabulary that carries <code>dkg:Principle</code> and <code>dkg:Decision</code> nodes). Everything shown is derived from the triples — verdicts, evidence, dead letters, defects — nothing is stored in this page.</p>'; nav(); } })();
+</script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+{
+  "errors": [],
+  "findings": {
+    "dead_letter_principles": [
+      "Prin_AP0004_UsingResiduality"
+    ],
+    "never_cited_principles": [
+      "Prin_AP0005b_MicroUIs"
+    ],
+    "decisions_citing_no_principle": [
+      "D_ADR0005 (engages principles incidentally)",
+      "D_ADR0010 (engages no principle at all)",
+      "D_ADR0016 (engages principles incidentally)",
+      "D_SADR0001 (engages no principle at all)",
+      "D_SADR0002 (engages no principle at all)",
+      "D_SADR0003 (engages no principle at all)",
+      "D_SADR0004 (engages no principle at all)",
+      "D_SADR0005 (engages no principle at all)",
+      "D_SADR0006 (engages no principle at all)",
+      "D_SADR0007 (engages no principle at all)"
+    ],
+    "unacknowledged_overrides": [
+      "D_ADR0005 → Prin_AP0005b_MicroUIs — AP0005 rationale: 'The teams developing the Bounded Contexts must be as independent as possible.' ADR0005 consequences: 'All teams depend on AppShell team.' The ADR records the consequence but never names the principle it cuts against, gives no reason for accepting the loss of independence, and is the only ADR of five that cites no principle at all. The statement's letter (contexts publish micro-UIs, which the orchestrator ingests) is kept; the rationale is contradicted.",
+      "D_ADR0016 → Prin_AP0008_FineGrainedAccessRights — AP0008: 'Domain artifacts are controlled by a fine-grained access control' (rationale: 'respect the personal and author rights of our users'). ADR0016 Addition 2026-11-04: 'Any caller with help:read may list, with or without the requester filter … The privacy of listing another Cook's requests is a question for the security review.' A scope-only rule over every Cook's requests; the ADR flags privacy as open but never names AP0008 nor gives a reason for accepting it. Repaired in substance by ADR0013's SEC-18 Addition (2026-11-27: 'reads without an actor … let every help:read holder, chefs included, read every Cook's requests'), but ADR0016's text still states the coarse rule."
+    ],
+    "source_defects": [
+      "Art_Principles_Larder: Two entries carry the ID AP0005: 'AP0005—Automatic Testing' and 'AP0005 —Micro-UIs'. Kept verbatim in dkg:principleId; disambiguated only in the IRIs :Prin_AP0005a_AutomaticTesting / :Prin_AP0005b_MicroUIs.",
+      "Art_Principles_Larder: AP0007 Monitoring carries the Implications line 'Using a large monolithic frontend would us slow down.' — identical to AP0005 Micro-UIs and unrelated to monitoring. Copy-paste; emitted verbatim on :Prin_AP0007_Monitoring.",
+      "Prin_AP0005a_AutomaticTesting: Shares the ID AP0005 with the Micro-UIs entry that follows it in the document.",
+      "Prin_AP0005b_MicroUIs: Shares the ID AP0005 with the Automatic Testing entry that precedes it in the document.",
+      "Prin_AP0007_Monitoring: Implications line is a verbatim copy of AP0005 Micro-UIs' Implications and does not concern monitoring.",
+      "D_ADR0001: The bolded Decision line reads 'We will implement Larder as Monolith.', but the Options section marks the plain 'Monolith' option as contradicting AP0001, lists ten modules under 'Modular monolith', and ADR0002's Context speaks of 'the modular monolith'. Cross-check done on the modular-monolith reading; consequences listed are the Modular Monolith column.",
+      "D_ADR0002: Decision line 'one database instance' fits both option 1 (one instance, schema per context) and option 3 (one database for all); read as option 1, the only one not marked as contradicting AP0001.",
+      "D_ADR0002: Consequences table column headers are 'Modular Monolith | Microservices | Monolith' — copied from ADR0001 and not the three database options this ADR compares.",
+      "D_ADR0002: Option 'One database for all' has a truncated sentence: 'Disadvantage: The Domain Models are easily (contradicts AP0001).'",
+      "D_ADR0005: The 'Choreography' option's text describes a hybrid ('Centralizing interactive user flows through a UI orchestrator while leveraging event-driven choreography for ambient widgets'), i.e. the chosen design, not the alternative it is meant to be.",
+      "D_ADR0005: Decision line typo: 'for the UI or Larder' (of Larder).",
+      "Art_ADRIndex_CookAssistance: Heading 'Cook Assistance — ADRs from blueprint step 5 (adopted 2026-10-31)', but ADR0020 reads '### Adopted 2026-11-01' and ADR0021 '### Adopted 2026-11-03'.",
+      "Art_ADRIndex_CookAssistance: 'Each ADR names the principles it honors or overrides': ADR0010 and ADR0016 write 'Principles —'; ADR0016's 2026-11-04 Addition ('Any caller with help:read may list') contradicts AP0008 without naming it, so 'None overrides a principle' does not hold for its text (see :As_ADR0016_overrides_AP0008).",
+      "D_ADR0006: Principles line reads 'AP0001, AP0003, AP0005' — 'AP0005' names two principles in LarderArchitecturalPrinciples.md (Automatic Testing, Micro-UIs). Read as Automatic Testing from the content (EXACT/TDD stack profile).",
+      "D_ADR0011: Principles line reads 'AP0005' — an ID two principles share. Read as Automatic Testing from the content ('testable without waiting').",
+      "D_ADR0014: Decision line and the 2026-10-31 Addition say generator option 'useSpringBoot3'; ADR0006's Addition of 2026-11-02 says 'generator `useSpringBoot4` without `useJackson3`'. ADR0014 was not amended (the module POM sets useSpringBoot4).",
+      "D_ADR0014: Principles line reads 'AP0005' — an ID two principles share. Read as Automatic Testing ('spec drift becomes a compile error').",
+      "D_ADR0016: Addition 2026-11-04 still reads 'Any caller with help:read may list, with or without the requester filter'; ADR0013's Addition of 2026-11-27 (SEC-18) says 'The lists are filtered the same way … return only what the reader may read'. ADR0016 was not amended and does not point to ADR0013.",
+      "D_ADR0017: Decision line says 'JUnit 5'; ADR0006's Addition of 2026-11-02 sets the test stack to 'JUnit 6, Testcontainers 2, Cucumber 8'. ADR0017 was not amended.",
+      "D_ADR0017: Context reads 'AP0005 demands 95 % automation' — an ID two principles share; the content identifies Automatic Testing.",
+      "D_ADR0018: Principles line reads 'AP0005' — an ID two principles share. Read as Automatic Testing ('all tests' in one command)."
+    ],
+    "supersessions": [
+      "D_SADR0003 supersedes D_SADR0002"
+    ],
+    "conflicting_active_decisions": [
+      "Who may list help requests and helps — any caller with help:read, or only those … : D_ADR0013 vs D_ADR0016"
+    ]
+  },
+  "principles": [
+    "Prin_AP0001_MonolithBeforeMicroservices",
+    "Prin_AP0002_AsyncBetweenContexts",
+    "Prin_AP0003_UsingDDD",
+    "Prin_AP0004_UsingResiduality",
+    "Prin_AP0005a_AutomaticTesting",
+    "Prin_AP0005b_MicroUIs",
+    "Prin_AP0006_SyncForUIs",
+    "Prin_AP0007_Monitoring",
+    "Prin_AP0008_FineGrainedAccessRights"
+  ],
+  "decisions": [
+    "D_ADR0001",
+    "D_ADR0002",
+    "D_ADR0003",
+    "D_ADR0004",
+    "D_ADR0005",
+    "D_ADR0006",
+    "D_ADR0007",
+    "D_ADR0008",
+    "D_ADR0009",
+    "D_ADR0010",
+    "D_ADR0011",
+    "D_ADR0012",
+    "D_ADR0013",
+    "D_ADR0014",
+    "D_ADR0015",
+    "D_ADR0016",
+    "D_ADR0017",
+    "D_ADR0018",
+    "D_ADR0019",
+    "D_ADR0020",
+    "D_ADR0021",
+    "D_SADR0001",
+    "D_SADR0002",
+    "D_SADR0003",
+    "D_SADR0004",
+    "D_SADR0005",
+    "D_SADR0006",
+    "D_SADR0007",
+    "D_SADR0008"
+  ]
+}
